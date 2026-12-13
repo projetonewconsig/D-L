@@ -679,6 +679,22 @@
   .g-loc.g{background:#e2f3e9;color:#1b7f4b;} .g-loc.m{background:#fff3cf;color:#7a5a00;} .g-loc.r{background:#fbe3e0;color:#b3261e;}
   .g-price{text-align:right;flex:none;font-size:10.5px;color:var(--ink-soft);}
   .g-price b{display:block;font:700 15px Outfit,sans-serif;color:var(--ink);}
+  /* Gastos por categoria (13/12/2026) */
+  .g-btot{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;}
+  .g-btot div{background:#fff;border:1px solid var(--blue-line);border-radius:10px;padding:8px 10px;font-size:11px;color:var(--ink-soft);}
+  .g-btot b{display:block;font:700 16px Outfit,sans-serif;color:var(--ink);}
+  .g-red{color:#b3261e !important;}
+  .g-cat{background:#fff;border:1px solid var(--blue-line);border-radius:12px;padding:8px 10px;margin-bottom:8px;}
+  .g-cat summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;}
+  .g-cat summary::-webkit-details-marker{display:none;}
+  .g-cat-main{flex:1;min-width:0;}
+  .g-chev{color:var(--ink-soft);transition:transform .2s;}
+  .g-cat[open] .g-chev{transform:rotate(180deg);}
+  .g-bar{height:7px;background:var(--blue-tint);border-radius:9px;margin-top:6px;overflow:hidden;}
+  .g-bar i{display:block;height:100%;background:var(--blue);border-radius:9px;}
+  .g-bar i.over{background:#b3261e;}
+  .g-brow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--blue-line);margin-top:8px;padding-top:8px;font-size:13px;}
+  .g-ok{color:#1b7f4b;font-weight:600;font-size:12px;}
   .g-opt-tag{font-size:10px;font-weight:600;color:var(--ink-soft);background:var(--blue-tint);border-radius:99px;padding:1px 7px;vertical-align:middle;}
   .g-it.done .g-it-name{text-decoration:line-through;color:var(--ink-soft);}
   .g-it-main{flex:1;min-width:0;}
@@ -2708,7 +2724,12 @@ function guiaDetail(t, parts){
   if(!guiaCanEdit()) html += `<div class="tv-warn">Sem conexão. Dá para consultar o guia, mas marcar, escrever e lançar gastos só volta quando a internet voltar.</div>`;
   const tab = guiaUI.tab;
   if(tab === 'geral') html += parts.stats + parts.rest;
-  else if(tab === 'gastos') html += parts.money || '';
+  else if(tab === 'gastos'){
+    // O bloco antigo "Planejado x gasto" usa o total da ficha (€ 440, desatualizado);
+    // no guia ele é substituído pelo previsto x gasto por categoria. Fica só a lista de gastos.
+    const m = parts.money || '';
+    html += guiaBudget(t) + m.slice(Math.max(0, m.lastIndexOf('<div class="tv-sec"')));
+  }
   else if(tab === 'tras') html += guiaTras();
   else if(tab === 'rec') html += guiaRec();
   else if(GUIA_DAYS[tab]) html += guiaCity(t, tab);
@@ -2861,6 +2882,68 @@ function guiaRec(){
   return html + `<div class="tv-small" style="margin-top:8px">Valores de Madrid e de parte de Barcelona vieram de buscas com outras datas e foram convertidos por noite: reconfiram antes de reservar.</div>`;
 }
 
+
+// ---------- Gastos por categoria: previsto x gasto (13/12/2026) ----------
+// Pedido do Danilo: ver cada categoria com a ESTIMATIVA e o que já foi gasto.
+// Os valores previstos são os da planilha (orçamento € 4.580, para os dois).
+// Cada item previsto tem "Lançar": cria o gasto com o mesmo nome; quando existe um
+// gasto com esse nome na categoria, o item aparece como lançado.
+const GUIA_BUDGET_CATS = [
+  {cat:'transporte', est:476, items:[
+    {n:'Ônibus FlixBus Lisboa → Sevilha', v:109.38, d:'2027-01-02'},
+    {n:'Trem Ouigo Sevilha → Madrid', v:38, d:'2027-01-05'},
+    {n:'Trem Madrid → Barcelona', v:49.58, d:'2027-01-09'},
+    {n:'Voo Ryanair Barcelona → Lisboa', v:109.08, d:'2027-01-16'},
+    {n:'Transporte local (metrô, táxi, aeroporto, Toledo)', v:169.96, open:true},
+  ]},
+  {cat:'hospedagem', est:1257, items:[
+    {n:'Minicasa (Sevilha, 3 noites)', v:175, d:'2027-01-02'},
+    {n:'Hospedagem Madrid (4 noites)', v:329, d:'2027-01-05'},
+    {n:'Hospedagem Barcelona (7 noites)', v:753, d:'2027-01-09'},
+  ]},
+  {cat:'comida', est:2000, items:[
+    {n:'Alimentação do dia a dia (15 dias)', v:1650, open:true},
+    {n:'Restaurantes especiais (Botín, Cal Pep…)', v:350, open:true},
+  ]},
+  {cat:'passeios', est:431, items:[
+    {n:'Ingressos e passeios (Alcázar, Prado, Sagrada Família…)', v:431, open:true},
+  ]},
+  {cat:'souvenir', est:0, items:[]},
+  {cat:'outros', est:416, items:[
+    {n:'Reserva para imprevistos (10%)', v:416, open:true},
+  ]},
+];
+function guiaBudget(t){
+  const exps = t.expenses || [];
+  const byCat = c => exps.filter(e => e.cat === c).reduce((a,e) => a + (Number(e.value)||0), 0);
+  const totEst = GUIA_BUDGET_CATS.reduce((a,c) => a + c.est, 0);
+  const totSp = exps.reduce((a,e) => a + (Number(e.value)||0), 0);
+  let html = `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:8px">Por categoria · previsto x gasto</div>
+    <div class="g-btot"><div><span>Previsto</span><b>${tvEur(totEst)}</b></div><div><span>Gasto</span><b>${tvEur(totSp)}</b></div><div><span>${totSp > totEst ? 'Passou' : 'Falta'}</span><b class="${totSp > totEst ? 'g-red' : ''}">${tvEur(Math.abs(totEst - totSp))}</b></div></div>`;
+  GUIA_BUDGET_CATS.forEach(b => {
+    const c = TV_CATS[b.cat] || TV_CATS.outros;
+    const sp = byCat(b.cat);
+    if(!b.est && !sp) return;
+    const over = b.est && sp > b.est;
+    const pct = b.est ? Math.min(100, sp / b.est * 100) : 100;
+    html += `<details class="g-cat">
+      <summary><div class="tv-ic" style="background:${c.bg};color:${c.fg}"><i class="ti ${c.icon}" aria-hidden="true"></i></div>
+        <div class="g-cat-main"><div class="g-it-name">${c.label}</div>
+          <div class="tv-small">Previsto ${b.est ? tvEur(b.est) : '—'} · Gasto ${tvEur(sp)}${b.est ? ` · ${over ? 'passou ' : 'falta '}${tvEur(Math.abs(b.est - sp))}` : ''}</div>
+          <div class="g-bar"><i class="${over ? 'over' : ''}" style="width:${pct}%"></i></div></div>
+        <i class="ti ti-chevron-down g-chev" aria-hidden="true"></i></summary>
+      ${b.items.map(it => {
+        const done = exps.filter(e => e.cat === b.cat && e.desc === it.n);
+        const dv = done.reduce((a,e) => a + (Number(e.value)||0), 0);
+        return `<div class="g-brow"><div><div>${escapeHtml(it.n)}</div><div class="tv-small">Previsto ${tvEur(it.v)}${done.length ? ` · <span class="g-ok">gasto ${tvEur(dv)}</span>` : ''}</div></div>
+          ${tripsLoaded && (!done.length || it.open) ? `<button class="tv-mini" data-act="g-blanc" data-cat="${b.cat}" data-n="${escapeHtml(it.n)}" data-v="${it.open ? '' : it.v}" data-d="${it.d || ''}">Lançar</button>` : (done.length ? '<span class="g-ok">✓ lançado</span>' : '')}</div>`;
+      }).join('')}
+      ${!b.items.length ? '<div class="tv-small" style="padding:6px 0">Sem valor previsto. Os gastos lançados aqui entram no total.</div>' : ''}
+    </details>`;
+  });
+  return html + `</div>`;
+}
+
 // ---------- painel de um item (história, curiosidades, avaliação) ----------
 function guiaSheetEl(){
   let el = document.getElementById('guiaSheet');
@@ -2967,6 +3050,7 @@ function guiaAction(act, el, t){
   if(act === 'g-open'){ guiaOpen(el.dataset.k); return true; }
   if(act === 'g-stay'){ guiaOpenStay(el.dataset.v); return true; }
   if(act === 'g-exp'){ if(tripsLoaded) openExpenseSheet(null, {date:el.dataset.v}); return true; }
+  if(act === 'g-blanc'){ if(tripsLoaded) openExpenseSheet(null, {desc:el.dataset.n, cat:el.dataset.cat, value: el.dataset.v ? Number(el.dataset.v) : null, date: el.dataset.d || null}); return true; }
   if(!guiaCanEdit()) return act.startsWith('g-');
   if(act === 'g-done'){ const k = el.dataset.k; if(guia.done[k]) delete guia.done[k]; else guia.done[k] = true; guiaPersist(); renderTripsView(); return true; }
   const iso = guiaUI.days[guiaUI.tab];
