@@ -699,6 +699,17 @@
   .g-opt-pick{cursor:pointer;border-radius:8px;padding:8px 6px;margin:0 -6px;}
   .g-opt-pick:hover,.g-opt-pick:focus-visible{background:var(--blue-tint);outline:none;}
   .g-link{background:none;border:0;color:var(--blue);font-family:Inter,sans-serif;font-size:12.5px;font-weight:600;padding:8px 0 0;cursor:pointer;}
+  /* Anexos e detalhes (13/12/2026) */
+  .ax-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--blue-line);border-radius:10px;padding:8px;margin-bottom:6px;}
+  .ax-ic{width:34px;height:34px;border-radius:8px;background:var(--blue-tint);color:var(--blue);display:flex;align-items:center;justify-content:center;flex:none;font-size:18px;}
+  .ax-main{flex:1;min-width:0;font-size:12px;color:var(--ink-soft);}
+  .ax-main b{display:block;font-size:13px;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .ax-btn{background:none;border:0;color:var(--blue);font-family:Inter,sans-serif;font-size:12.5px;font-weight:600;cursor:pointer;padding:6px 4px;min-height:36px;}
+  .ax-add{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;}
+  .ax-add button{border:1.5px dashed var(--blue);background:#fff;color:var(--blue);border-radius:12px;padding:11px 6px;min-height:44px;font-family:Inter,sans-serif;font-size:13px;font-weight:600;cursor:pointer;}
+  .g-det{background:var(--paper-raised);border:1px solid var(--blue-line);border-radius:14px;padding:12px;margin-top:12px;}
+  .g-detrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid var(--blue-line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;}
+  .g-edit .tv-in{margin-bottom:4px;}
   .g-opt-tag{font-size:10px;font-weight:600;color:var(--ink-soft);background:var(--blue-tint);border-radius:99px;padding:1px 7px;vertical-align:middle;}
   .g-it.done .g-it-name{text-decoration:line-through;color:var(--ink-soft);}
   .g-it-main{flex:1;min-width:0;}
@@ -2300,6 +2311,8 @@ function renderExpenseForm(){
     <div class="tv-catpick">${cats}</div>
     <label class="tv-lbl">Data</label>
     <input class="tv-in" type="date" id="tvExpDate" value="${d.date||''}">
+    <label class="tv-lbl">Anexos (passagem, recibo, reserva)</label>
+    ${anexoBlock(d.files, 'act', tripsLoaded)}
     <div class="tv-err" id="tvErr">${tripSheet.err || ''}</div>
     <div class="tv-actions"><button class="tv-cancel" data-act="f-cancel">Cancelar</button><button class="tv-save" data-act="e-save">Salvar gasto</button></div>
     ${tripSheet.eid ? `<button class="tv-del ${tripSheet.delArmed?'armed':''}" data-act="e-del">${tripSheet.delArmed ? 'Toque de novo para apagar' : 'Apagar gasto'}</button>` : ''}`;
@@ -2346,12 +2359,28 @@ function tvSheetAction(act, el){
     collectExpenseDraft();
     const d = tripSheet.draft;
     if(act === 'e-cat'){ d.cat = el.dataset.v; renderTripSheet(); return; }
+    // Anexos do gasto (13/12/2026)
+    if(act === 'ax-open'){ anexoOpen(el.dataset.id); return; }
+    if(act === 'ax-del'){ d.files = (d.files || []).filter(f => f.id !== el.dataset.id); renderTripSheet(); return; }
+    if(act === 'ax-foto' || act === 'ax-doc'){
+      const sheet = tripSheet;
+      anexoBusy(true);
+      anexoPick(act === 'ax-foto' ? 'foto' : 'doc').then(meta => {
+        anexoBusy(false);
+        if(!meta || tripSheet !== sheet) return;
+        collectExpenseDraft();
+        sheet.draft.files = (sheet.draft.files || []).concat(meta);
+        renderTripSheet();
+      });
+      return;
+    }
     if(act === 'e-save'){
       if(d.value == null || d.value <= 0){ tripSheet.err = 'Digite o valor do gasto.'; renderTripSheet(); document.getElementById('tvExpValue').focus(); return; }
       const t = tvFind(tripSheet.tripId); if(!t){ closeTripSheet(); return; }
       t.expenses = t.expenses || [];
       const i = t.expenses.findIndex(x => x.id === d.id);
       const clean = {id:d.id, desc:d.desc, cat:d.cat, value:Math.round(d.value*100)/100, date:d.date};
+      if(d.files && d.files.length) clean.files = d.files; // anexos (13/12/2026)
       if(i >= 0) t.expenses[i] = clean; else t.expenses.push(clean);
       persistTrips(); closeTripSheet(); return;
     }
@@ -2476,6 +2505,105 @@ function initTripsHandlers(){
     if(e.key === 'Enter' && tripSheet && tripSheet.type === 'expense' && e.target.tagName === 'INPUT'){ e.preventDefault(); tvSheetAction('e-save', e.target); }
   });
 }
+// =====================================================================
+// ANEXOS (13/12/2026)
+// Pedido do Danilo: em qualquer gasto (e nos itens do guia) poder tirar foto ou anexar
+// documento (passagem, recibo, reserva) e depois ver/baixar, nos dois celulares.
+// Decisões:
+// - Cada arquivo vira uma linha própria em app_data (key 'anexo_<id>'), separada dos
+//   dados da viagem, para o app não baixar arquivos pesados toda vez que abre.
+//   Junto do gasto/item fica só a lista (nome, tipo, tamanho, data).
+// - Fotos são reduzidas (até 1600 px, JPEG) antes de salvar. Limite de 5 MB por arquivo.
+// =====================================================================
+const ANEXO_MAX = 5 * 1024 * 1024;
+function anexoFmtSize(n){ return n > 1048576 ? (n/1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n/1024)) + ' KB'; }
+function anexoIcon(type){ return /pdf/.test(type) ? 'ti-file-type-pdf' : /^image/.test(type) ? 'ti-photo' : 'ti-file'; }
+function anexoReadFile(file){
+  return new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(file); });
+}
+function anexoShrink(dataUrl){
+  return new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      ok(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => ok(dataUrl);
+    img.src = dataUrl;
+  });
+}
+// kind: 'foto' (abre a câmera no celular) ou 'doc' (escolher arquivo)
+function anexoPick(kind){
+  return new Promise((resolve) => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = kind === 'foto' ? 'image/*' : 'image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.txt';
+    if(kind === 'foto') inp.setAttribute('capture', 'environment');
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0];
+      inp.remove();
+      if(!f){ resolve(null); return; }
+      try{
+        let data = await anexoReadFile(f), type = f.type || 'application/octet-stream', name = f.name || 'arquivo';
+        if(/^image\//.test(type) && !/gif|svg/.test(type)){
+          data = await anexoShrink(data); type = 'image/jpeg';
+          if(kind === 'foto' || /^image\.|^IMG_|^\d+\./i.test(name)) {
+            const d = new Date(); name = `Foto ${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}h${String(d.getMinutes()).padStart(2,'0')}.jpg`;
+          }
+        }
+        const size = Math.round((data.length - data.indexOf(',') - 1) * 3 / 4);
+        if(size > ANEXO_MAX){ alert('Arquivo maior que 5 MB. Tente um PDF menor ou uma foto.'); resolve(null); return; }
+        const id = tvId();
+        const { error } = await sb.from('app_data').upsert({key:'anexo_' + id, value:{name, type, size, data}, updated_at:new Date().toISOString()});
+        if(error) throw error;
+        resolve({id, name, type, size, at:new Date().toISOString()});
+      }catch(e){
+        console.error('Falha ao anexar', e);
+        alert('Não consegui salvar o anexo. Confira a internet e tente de novo.');
+        resolve(null);
+      }
+    });
+    inp.click();
+  });
+}
+async function anexoOpen(id){
+  // Abre a aba antes de baixar (o iPhone bloqueia abrir depois de uma espera).
+  const w = window.open('', '_blank');
+  try{
+    const { data, error } = await sb.from('app_data').select('value').eq('key', 'anexo_' + id);
+    if(error) throw error;
+    const v = data && data[0] && data[0].value;
+    if(!v || !v.data) throw new Error('vazio');
+    const blob = await (await fetch(v.data)).blob();
+    const url = URL.createObjectURL(blob);
+    if(w){ w.location.href = url; }
+    else { const a = document.createElement('a'); a.href = url; a.download = v.name || 'anexo'; document.body.appendChild(a); a.click(); a.remove(); }
+  }catch(e){
+    if(w) w.close();
+    console.error('Falha ao abrir anexo', e);
+    alert('Não consegui abrir o anexo. Confira a internet e tente de novo.');
+  }
+}
+// Lista de anexos + botões. prefix muda o data-act conforme a tela (gasto ou guia).
+function anexoBlock(files, prefix, canEdit){
+  files = files || [];
+  return `<div class="ax">
+    ${files.length ? files.map(f => `<div class="ax-row">
+      <div class="ax-ic"><i class="ti ${anexoIcon(f.type)}" aria-hidden="true"></i></div>
+      <div class="ax-main"><b>${escapeHtml(f.name)}</b><span>${anexoFmtSize(f.size)}</span></div>
+      <button class="ax-btn" data-${prefix}="ax-open" data-id="${f.id}">Ver / baixar</button>
+      ${canEdit ? `<button class="tv-x" data-${prefix}="ax-del" data-id="${f.id}" aria-label="Remover anexo">×</button>` : ''}
+    </div>`).join('') : '<div class="tv-small" style="margin-bottom:6px">Nenhum anexo ainda.</div>'}
+    ${canEdit ? `<div class="ax-add"><button data-${prefix}="ax-foto"><i class="ti ti-camera" aria-hidden="true"></i> Tirar foto</button><button data-${prefix}="ax-doc"><i class="ti ti-paperclip" aria-hidden="true"></i> Anexar documento</button></div>
+      <div class="tv-small" id="axState"></div>` : ''}
+  </div>`;
+}
+function anexoBusy(on){ const s = document.getElementById('axState'); if(s) s.textContent = on ? 'Enviando anexo…' : ''; }
+
 // =====================================================================
 // GUIA DA VIAGEM ESPANHA (13/12/2026)
 // Pedido do Danilo: levar para dentro do D-L o guia da página "Viagem Espanha",
@@ -2674,7 +2802,23 @@ function guiaLegIdx(i){
   if(c != null && leg.o[c]) return +c;
   return Math.max(0, leg.o.findIndex(o => o[9] === 'rec'));
 }
-function guiaLeg(i){ return GUIA_DATA.TR[i].o[guiaLegIdx(i)]; }
+// Ajuste manual (pedido do Danilo): o que foi comprado pode não ser igual ao mapeado.
+// guia.trasEdit[trecho] = {co, dep, arr, pp, from, to, note} vale por cima da opção escolhida.
+function guiaLeg(i){
+  const base = GUIA_DATA.TR[i].o[guiaLegIdx(i)].slice();
+  const e = guia.trasEdit && guia.trasEdit[i];
+  if(!e) return base;
+  if(e.co) base[1] = e.co;
+  if(e.dep) base[2] = e.dep;
+  if(e.arr) base[3] = e.arr;
+  if(e.pp != null && e.pp !== '') base[5] = Number(e.pp);
+  const [f0, t0] = base[6].split(' → ');
+  base[6] = `${e.from || f0} → ${e.to || t0}`;
+  if(e.note != null) base[7] = e.note;
+  base.edited = true;
+  return base;
+}
+const GUIA_LEG_KEY = ['s02-bus', 's05-trem', 'm09-trem', 'b16-voo']; // item do dia que abre os detalhes de cada trecho
 function guiaSlotOf(hhmm){ const h = parseInt(hhmm, 10); return h < 12 ? 'manha' : h < 18 ? 'tarde' : 'noite'; }
 function guiaTxt(str){ return String(str || '').replace(/\{([da])(\d)\}/g, (m, k, i) => { const o = guiaLeg(+i); return o ? (k === 'd' ? o[2] : o[3]) : ''; }); }
 function guiaLegItem(it){
@@ -2687,7 +2831,7 @@ function guiaDayItems(d){ return d.items.map(it => it.leg != null ? guiaLegItem(
 function guiaTransportEst(){ return GUIA_DATA.TR.reduce((a, l, i) => a + guiaLeg(i)[5] * 2, 0) + 169.96; }
 function guiaBudgetTotal(){ return 4580 - 476 + guiaTransportEst(); }
 
-let guia = {done:{}, extra:{}, diary:{}, reviews:{}, tras:{}};
+let guia = {done:{}, extra:{}, diary:{}, reviews:{}, tras:{}, trasEdit:{}, files:{}, iexp:{}};
 let guiaLoaded = false;   // mesma proteção das viagens: sem carregar, nada é salvo
 let guiaUI = {tab:'geral', days:{}, panel:null};
 
@@ -2695,7 +2839,7 @@ function guiaIsTrip(t){ return !!t && (t.id === 'seed-espanha' || /sevilha/i.tes
 function guiaCanEdit(){ return tripsLoaded && guiaLoaded; }
 function guiaFix(v){
   const g = (v && typeof v === 'object') ? v : {};
-  return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}, tras:g.tras||{}};
+  return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}, tras:g.tras||{}, trasEdit:g.trasEdit||{}, files:g.files||{}, iexp:g.iexp||{}};
 }
 
 let guiaSaveTimer = null;
@@ -2874,7 +3018,7 @@ function guiaTras(){
   const ed = guiaCanEdit();
   const ic = m => m === 'Avião' ? 'ti-plane' : m === 'Trem' ? 'ti-train' : 'ti-bus';
   return GUIA_DATA.TR.map((leg, i) => {
-    const ci = guiaLegIdx(i), ch = leg.o[ci];
+    const ci = guiaLegIdx(i), ch = guiaLeg(i);
     const isRec = ch[9] === 'rec';
     const recIdx = leg.o.findIndex(o => o[9] === 'rec');
     const others = leg.o.map((o, j) => [o, j]).filter(([o, j]) => j !== ci);
@@ -2882,7 +3026,8 @@ function guiaTras(){
       <div class="g-rec"><div class="g-rec-top"><span><i class="ti ${ic(ch[0])}" aria-hidden="true"></i> ${escapeHtml(ch[1])}</span><b>${tvEur(ch[5])} pp</b></div>
         <div class="g-rec-time">${ch[2]} → ${ch[3]}</div><div class="tv-small">${escapeHtml(ch[4])} · ${escapeHtml(ch[6])}</div>
         <div class="tv-small">${escapeHtml(ch[7])}${ch[8] ? ' · ' + escapeHtml(ch[8]) : ''}</div>
-        <span class="g-badge">${guia.tras && guia.tras[i] != null ? 'Escolhido' : 'Sugerido'}</span></div>
+        <span class="g-badge">${ch.edited ? 'Editado' : guia.tras && guia.tras[i] != null ? 'Escolhido' : 'Sugerido'}</span></div>
+      <button class="g-link" data-act="g-open" data-k="${GUIA_LEG_KEY[i]}"><i class="ti ti-paperclip" aria-hidden="true"></i> Detalhes: editar, lançar gasto e anexar passagem${(guia.files['leg'+i]||[]).length ? ` (${(guia.files['leg'+i]||[]).length} anexo${(guia.files['leg'+i]||[]).length>1?'s':''})` : ''}</button>
       ${!isRec && recIdx >= 0 && ed ? `<button class="g-link" data-act="g-tras" data-leg="${i}" data-o="${recIdx}">Voltar para a sugestão (${leg.o[recIdx][2]})</button>` : ''}
       ${others.length ? `<details class="g-more"><summary>Outras ${others.length} opções${ed ? ' · toque para escolher' : ''}</summary>${others.map(([o, j]) => `<div class="g-opt ${ed ? 'g-opt-pick' : ''}" ${ed ? `data-act="g-tras" data-leg="${i}" data-o="${j}" role="button" tabindex="0"` : ''}>
         <div><i class="ti ${ic(o[0])}" aria-hidden="true"></i> <b>${o[2]} → ${o[3]}</b> · ${escapeHtml(o[1])}${o[9] === 'rec' ? ' <span class="g-opt-tag">sugerido</span>' : ''}<div class="tv-small">${escapeHtml(o[4])}${o[8] ? ' · ' + escapeHtml(o[8]) : ''}</div></div>
@@ -3026,17 +3171,64 @@ function guiaOpen(k){
   if(!it) return;
   const r = guiaResolve(it);
   const rv = (r.info && guia.reviews[r.info]) || {};
-  guiaUI.panel = {k, stars: rv.s || 0};
+  guiaUI.panel = {k, stars: rv.s || 0, edit:false};
   guiaRenderPanel();
 }
 function guiaOpenStay(id){
   guiaUI.panel = {stay:id, stars:0};
   guiaRenderPanel();
 }
+// Chave dos detalhes (anexos e gastos ligados): traslados usam o trecho, para a ida e a
+// chegada do mesmo trecho mostrarem a mesma passagem.
+function guiaDetKey(p){ if(p.stay) return 'stay-' + p.stay; const it = guiaAllItems()[p.k]; return it && it.leg != null ? 'leg' + it.leg : p.k; }
+function guiaExpDesc(p){
+  if(p.stay){ return guiaStay(p.stay).n; }
+  const it = guiaAllItems()[p.k];
+  if(it.leg != null) return `Traslado ${GUIA_DATA.TR[it.leg].leg}`; // mesmo nome do previsto na aba Gastos
+  return guiaResolve(it).name;
+}
+function guiaItemExps(p){
+  const t = tvFind(tripsUI.id); if(!t) return [];
+  const ids = guia.iexp[guiaDetKey(p)] || [], desc = guiaExpDesc(p);
+  return (t.expenses || []).filter(e => ids.includes(e.id) || e.desc === desc);
+}
+function guiaDetailsHtml(p){
+  const ed = guiaCanEdit();
+  const key = guiaDetKey(p);
+  const exps = guiaItemExps(p);
+  let h = `<div class="g-det"><div class="g-lb" style="margin-top:0">Detalhes</div>`;
+  const it = p.k ? guiaAllItems()[p.k] : null;
+  if(it && it.leg != null){
+    const o = guiaLeg(it.leg), [f0, t0] = o[6].split(' → ');
+    if(p.edit){
+      h += `<div class="g-edit">
+        <label class="tv-lbl">Empresa / trem / voo</label><input class="tv-in" id="geCo" value="${escapeHtml(o[1])}">
+        <div class="tv-grid2"><div><label class="tv-lbl">Saída</label><input class="tv-in" id="geDep" type="time" value="${o[2]}"></div>
+          <div><label class="tv-lbl">Chegada</label><input class="tv-in" id="geArr" type="time" value="${o[3]}"></div></div>
+        <div class="tv-grid2"><div><label class="tv-lbl">De</label><input class="tv-in" id="geFrom" value="${escapeHtml(f0)}"></div>
+          <div><label class="tv-lbl">Para</label><input class="tv-in" id="geTo" value="${escapeHtml(t0)}"></div></div>
+        <label class="tv-lbl">Valor por pessoa (€)</label><input class="tv-in" id="gePp" inputmode="decimal" value="${String(o[5]).replace('.', ',')}">
+        <label class="tv-lbl">Observação (assento, mala, localizador)</label><input class="tv-in" id="geNote" value="${escapeHtml(o[7] || '')}">
+        <div class="tv-grid2" style="margin-top:10px"><button class="tv-cancel" data-gp="leg-cancel">Cancelar</button><button class="tv-btn-dark" style="margin:0" data-gp="leg-save">Salvar ajuste</button></div>
+        ${o.edited ? `<button class="g-link" data-gp="leg-reset">Desfazer ajuste e voltar ao mapeado</button>` : ''}
+      </div>`;
+    } else {
+      h += `<div class="g-detrow"><div><b>${escapeHtml(o[1])}</b> · ${o[2]} → ${o[3]}<div class="tv-small">${escapeHtml(o[6])} · ${tvEur(o[5])} por pessoa${o[7] ? ' · ' + escapeHtml(o[7]) : ''}</div></div>
+        ${ed ? `<button class="tv-mini" data-gp="leg-edit">Editar</button>` : ''}</div>`;
+    }
+  }
+  h += `<div class="g-lb">Gasto</div>`;
+  h += exps.length ? exps.map(e => `<div class="g-detrow" data-gp="${tripsLoaded ? 'exp-edit' : ''}" data-eid="${e.id}" style="cursor:pointer"><div><span class="g-ok">✓ Lançado</span> · ${escapeHtml(e.desc)}<div class="tv-small">${(TV_CATS[e.cat]||TV_CATS.outros).label}${e.date ? ' · ' + e.date.split('-').reverse().join('/') : ''}${(e.files||[]).length ? ' · ' + e.files.length + ' anexo(s)' : ''}</div></div><b>${tvEur(e.value)}</b></div>`).join('')
+    : '<div class="tv-small">Nenhum gasto lançado para este item.</div>';
+  if(tripsLoaded) h += `<button class="g-btn-sun" style="width:100%;margin-top:8px" data-gp="exp">${exps.length ? '+ Lançar outro gasto' : 'Lançar gasto'}</button>`;
+  h += `<div class="g-lb">Anexos (passagem, reserva, recibo)</div>` + anexoBlock(guia.files[key], 'gp', ed);
+  return h + `</div>`;
+}
 function guiaRenderPanel(){
   const p = guiaUI.panel; if(!p) return;
   const el = guiaSheetEl();
   const ed = guiaCanEdit();
+  const keepScroll = el.querySelector('.tv-sheet-inner') ? el.querySelector('.tv-sheet-inner').scrollTop : 0;
   let body = '';
   if(p.stay){
     const s = guiaStay(p.stay);
@@ -3045,6 +3237,7 @@ function guiaRenderPanel(){
       <div class="tv-sheet-title">${escapeHtml(s.n)}</div>
       <div class="tv-small">${escapeHtml(s.t)} · ${escapeHtml(s.w)}${s.r && s.r !== '—' ? ' · nota ' + escapeHtml(s.r) : ''}${s.rv ? ' (' + s.rv.toLocaleString('pt-BR') + ' avaliações)' : ''}</div>
       ${s.pn ? `<div class="tv-small" style="margin-top:4px">${escapeHtml(s.pn)}</div>` : ''}
+      ${guiaDetailsHtml(p)}
       <div class="g-lb">Prós</div><ul class="g-ul">${s.p.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
       <div class="g-lb">Contras</div><ul class="g-ul">${s.c.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
       ${s.url && s.url.length > 30 ? `<a class="g-ta" href="${s.url}" target="_blank" rel="noopener">Ver o anúncio ${/airbnb/.test(s.url) ? 'no Airbnb' : /accor/.test(s.url) ? 'na Accor' : ''} ↗</a>` : ''}`;
@@ -3056,32 +3249,33 @@ function guiaRenderPanel(){
     const ta = inf && inf.ta && inf.ta[0] ? `Tripadvisor ${inf.ta[0]}/5` : 'Nota do Tripadvisor';
     const taUrl = (inf && inf.u) || `https://www.tripadvisor.com.br/Search?q=${encodeURIComponent(r.name + ' ' + GUIA_CITY[it.city].name)}`;
     const rv = (r.info && guia.reviews[r.info]) || {};
+    const canRate = r.info && it.kind !== 'move';
     body = `${r.img ? `<img class="g-hero" src="${GUIA_IMG}${r.img}.jpg" alt="">` : ''}
       <div class="tv-small" style="margin-top:10px">${kindLabel} · ${GUIA_CITY[it.city].name}${r.pp ? ' · ' + tvEur(r.pp) + ' por pessoa' : ''}</div>
       <div class="tv-sheet-title">${escapeHtml(r.name)}</div>
       ${r.note ? `<div class="tv-small" style="margin-top:-8px">${escapeHtml(r.note)}</div>` : ''}
+      ${it.kind === 'move' ? '' : guiaDetailsHtml(p)}
+      ${it.kind === 'move' ? guiaDetailsHtml(p) : ''}
       ${inf && inf.h ? `<div class="g-lb">História</div><div class="g-txt">${escapeHtml(inf.h)}</div>` : ''}
       ${inf && inf.c && inf.c.length ? `<div class="g-lb">Curiosidades</div><ul class="g-ul">${inf.c.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : ''}
-      ${r.info && it.kind !== 'move' ? `<a class="g-ta" href="${taUrl}" target="_blank" rel="noopener">${ta} · ver no Tripadvisor ↗</a>
+      ${canRate ? `<a class="g-ta" href="${taUrl}" target="_blank" rel="noopener">${ta} · ver no Tripadvisor ↗</a>
         <div class="g-lb">A nota de vocês</div>
         <div class="g-stars">${[1,2,3,4,5].map(n => `<button data-gp="${ed?'star':''}" data-v="${n}" aria-label="${n} estrelas" class="${n<=p.stars?'on':''}">★</button>`).join('')}</div>
-        <textarea class="tv-in" id="guiaRvText" rows="3" placeholder="O que acharam?" ${ed?'':'disabled'}>${escapeHtml(rv.c || '')}</textarea>` : ''}`;
+        <textarea class="tv-in" id="guiaRvText" rows="3" placeholder="O que acharam?" ${ed?'':'disabled'}>${escapeHtml(rv.c || '')}</textarea>
+        ${ed ? `<button class="tv-btn-dark" data-gp="save">Salvar avaliação</button>` : ''}` : ''}`;
   }
-  const canExp = tripsLoaded && !p.stay;
   el.innerHTML = `<div class="tv-sheet-inner">
     <div style="display:flex;justify-content:flex-end"><button class="tv-x" data-gp="close" aria-label="Fechar" style="font-size:22px">×</button></div>
     ${body}
-    <div class="tv-grid2" style="margin-top:14px">
-      ${!p.stay && ed && guiaResolve(guiaAllItems()[p.k]).info && guiaAllItems()[p.k].kind !== 'move' ? `<button class="tv-btn-dark" style="margin:0" data-gp="save">Salvar avaliação</button>` : '<span></span>'}
-      ${canExp ? `<button class="g-btn-sun" data-gp="exp">Lançar gasto aqui</button>` : ''}
-    </div>
   </div>`;
   el.style.display = 'flex';
+  el.querySelector('.tv-sheet-inner').scrollTop = keepScroll;
 }
 function guiaClose(){ guiaUI.panel = null; const el = document.getElementById('guiaSheet'); if(el){ el.style.display = 'none'; el.innerHTML = ''; } }
-function guiaPanelAction(a, b){
+async function guiaPanelAction(a, b){
   const p = guiaUI.panel; if(!p) return;
-  if(a === 'close'){ guiaClose(); return; }
+  if(a === 'close'){ guiaClose(); renderTripsView(); return; }
+  if(a === 'ax-open'){ anexoOpen(b.dataset.id); return; }
   if(a === 'star'){
     const txt = document.getElementById('guiaRvText');
     const keep = txt ? txt.value : '';
@@ -3095,12 +3289,46 @@ function guiaPanelAction(a, b){
     guia.reviews[r.info] = {s:p.stars, c:c.trim()};
     guiaPersist(); guiaClose(); renderTripsView(); return;
   }
-  if(a === 'exp' && tripsLoaded){
+  if(a === 'leg-edit'){ p.edit = true; guiaRenderPanel(); return; }
+  if(a === 'leg-cancel'){ p.edit = false; guiaRenderPanel(); return; }
+  if((a === 'leg-save' || a === 'leg-reset') && guiaCanEdit()){
     const it = guiaAllItems()[p.k];
-    const r = guiaResolve(it);
+    if(a === 'leg-reset') delete guia.trasEdit[it.leg];
+    else {
+      const v = id => (document.getElementById(id) || {}).value || '';
+      const pp = tvNum(v('gePp'));
+      guia.trasEdit[it.leg] = {co:v('geCo').trim(), dep:v('geDep'), arr:v('geArr'), from:v('geFrom').trim(), to:v('geTo').trim(), pp: pp == null ? null : pp, note:v('geNote').trim()};
+    }
+    p.edit = false; guiaPersist(); renderTripsView(); guiaRenderPanel(); return;
+  }
+  if(a === 'exp' && tripsLoaded){
+    const it = p.k ? guiaAllItems()[p.k] : null;
+    const r = it ? guiaResolve(it) : null;
+    const id = tvId();
+    const key = guiaDetKey(p);
+    if(guiaCanEdit()){ (guia.iexp[key] = guia.iexp[key] || []).push(id); guiaPersist(); }
+    let pre;
+    if(p.stay){ const s = guiaStay(p.stay); pre = {id, desc:s.n, cat:'hospedagem', value: s.pr ? Math.round(s.pr / GUIA_RATE * 100)/100 : null}; }
+    else { pre = {id, desc:guiaExpDesc(p), cat:r.cat, date:it.iso, value: r.pp ? Math.round(r.pp*2*100)/100 : null, files: (guia.files[key] || []).slice()}; }
     guiaClose();
-    openExpenseSheet(null, {desc:r.name, cat:r.cat, date:it.iso, value: r.pp ? Math.round(r.pp*2*100)/100 : null});
+    openExpenseSheet(null, pre);
     return;
+  }
+  if(a === 'exp-edit' && tripsLoaded){ const eid = b.dataset.eid; guiaClose(); openExpenseSheet(eid); return; }
+  if((a === 'ax-foto' || a === 'ax-doc') && guiaCanEdit()){
+    anexoBusy(true);
+    const meta = await anexoPick(a === 'ax-foto' ? 'foto' : 'doc');
+    anexoBusy(false);
+    if(!meta) return;
+    const key = guiaDetKey(p);
+    (guia.files[key] = guia.files[key] || []).push(meta);
+    guiaPersist(); if(guiaUI.panel === p) guiaRenderPanel();
+    return;
+  }
+  if(a === 'ax-del' && guiaCanEdit()){
+    const key = guiaDetKey(p);
+    guia.files[key] = (guia.files[key] || []).filter(f => f.id !== b.dataset.id);
+    guiaPersist(); guiaRenderPanel(); return;
   }
 }
 
