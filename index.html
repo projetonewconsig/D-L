@@ -710,6 +710,10 @@
   .g-det{background:var(--paper-raised);border:1px solid var(--blue-line);border-radius:14px;padding:12px;margin-top:12px;}
   .g-detrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid var(--blue-line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;}
   .g-edit .tv-in{margin-bottom:4px;}
+  /* Guia do Porto (13/12/2026) */
+  .g-tiles3{grid-template-columns:repeat(3,minmax(0,1fr)) !important;}
+  .g-tiles3 .g-tile:last-child:nth-child(odd){grid-column:auto;}
+  .g-import{border:1.5px solid var(--sun);background:#fffaeb;}
   .g-opt-tag{font-size:10px;font-weight:600;color:var(--ink-soft);background:var(--blue-tint);border-radius:99px;padding:1px 7px;vertical-align:middle;}
   .g-it.done .g-it-name{text-decoration:line-through;color:var(--ink-soft);}
   .g-it-main{flex:1;min-width:0;}
@@ -2835,7 +2839,14 @@ let guia = {done:{}, extra:{}, diary:{}, reviews:{}, tras:{}, trasEdit:{}, files
 let guiaLoaded = false;   // mesma proteção das viagens: sem carregar, nada é salvo
 let guiaUI = {tab:'geral', days:{}, panel:null};
 
-function guiaIsTrip(t){ return !!t && (t.id === 'seed-espanha' || /sevilha/i.test(t.name || '')); }
+// Espanha: id do seed ou nome com "Sevilha". Porto (13/12/2026): nome com "Porto".
+function guiaKind(t){
+  if(!t) return null;
+  if(t.id === 'seed-espanha' || /sevilha/i.test(t.name || '')) return 'espanha';
+  if(/porto/i.test(t.name || '')) return 'porto';
+  return null;
+}
+function guiaIsTrip(t){ return !!guiaKind(t); }
 function guiaCanEdit(){ return tripsLoaded && guiaLoaded; }
 function guiaFix(v){
   const g = (v && typeof v === 'object') ? v : {};
@@ -2885,11 +2896,11 @@ function guiaResolve(it){
     const x = it.ref ? guiaTour(it.ref) : null;
     const pp = x ? x.pp : it.pp;
     const note = x ? x.note : it.note;
-    return {name: it.name || (x && x.name), pp, img: x && x.img, sub: (pp ? tvEur(pp) + ' por pessoa' : 'Grátis'), note, info: it.ref || it.name, cat:'passeios'};
+    return {name: it.name || (x && x.name), pp, img: (x && x.img) || it.img, sub: it.sub || (pp ? tvEur(pp) + ' por pessoa' : 'Grátis'), note, info: it.info || it.ref || it.name, cat:'passeios'};
   }
   if(it.kind === 'food'){
-    const x = (it.ref && guiaFood(it.ref)) || {name:it.name || it.ref, dish:it.sub};
-    return {name:x.name, pp:x.pp, img:x.img, sub:[x.dish, x.pp ? tvEur(x.pp) + ' por pessoa' : ''].filter(Boolean).join(' · '), note:[x.note, x.res && x.res !== 'Não' ? 'Reserva: ' + x.res : ''].filter(Boolean).join(' '), info:x.name, cat:'comida', when:it.when};
+    const x = (it.ref && guiaFood(it.ref)) || {name:it.name || it.ref, dish:it.sub, pp:it.pp, img:it.img};
+    return {name:x.name, pp:x.pp, img:x.img, sub:[x.dish, x.pp ? tvEur(x.pp) + ' por pessoa' : ''].filter(Boolean).join(' · '), note:[x.note, x.res && x.res !== 'Não' ? 'Reserva: ' + x.res : ''].filter(Boolean).join(' '), info:it.info || x.name, cat:'comida', when:it.when};
   }
   if(it.kind === 'stay'){
     const s = guiaStay(it.ref);
@@ -2900,6 +2911,9 @@ function guiaResolve(it){
 
 // ---------- telas ----------
 function guiaDetail(t, parts){
+  // Ao trocar de viagem, volta para a Visão geral (as abas são diferentes em cada guia).
+  if(guiaUI.trip !== t.id){ guiaUI.trip = t.id; guiaUI.tab = 'geral'; guiaUI.importArmed = false; }
+  if(guiaKind(t) === 'porto') return portoDetail(t, parts);
   const spent = tvSpent(t);
   const tabs = [
     ['geral','Visão geral','Roteiro e checklist'],
@@ -2985,7 +2999,7 @@ function guiaCity(t, city){
 
   // Diário
   html += `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:8px">Diário do dia</div>
-    <textarea class="tv-in g-diary" data-g-diary="${d.iso}" rows="3" placeholder="Como foi o dia? Ex.: o Alcázar lotou às 11h, valeu ir cedo…" ${ed?'':'disabled'}>${escapeHtml(guia.diary[d.iso] || '')}</textarea>
+    <textarea class="tv-in g-diary" data-g-diary="${d.iso}" rows="3" placeholder="Como foi o dia? O que mais gostaram, o que fariam diferente…" ${ed?'':'disabled'}>${escapeHtml(guia.diary[d.iso] || '')}</textarea>
     <div class="tv-small" id="guiaDiaryState" style="margin-top:4px">${ed ? 'Salva sozinho enquanto vocês escrevem.' : ''}</div></div>`;
 
   // Gastos do dia (os mesmos da aba Gastos, filtrados pela data)
@@ -3185,12 +3199,15 @@ function guiaExpDesc(p){
   if(p.stay){ return guiaStay(p.stay).n; }
   const it = guiaAllItems()[p.k];
   if(it.leg != null) return `Traslado ${GUIA_DATA.TR[it.leg].leg}`; // mesmo nome do previsto na aba Gastos
+  if(it.exps && it.exps.length) return it.exps[0]; // Porto: nome do gasto anotado
   return guiaResolve(it).name;
 }
 function guiaItemExps(p){
   const t = tvFind(tripsUI.id); if(!t) return [];
-  const ids = guia.iexp[guiaDetKey(p)] || [], desc = guiaExpDesc(p);
-  return (t.expenses || []).filter(e => ids.includes(e.id) || e.desc === desc);
+  const ids = guia.iexp[guiaDetKey(p)] || [];
+  const it = p.k ? guiaAllItems()[p.k] : null;
+  const descs = (it && it.exps) ? it.exps : [guiaExpDesc(p)];
+  return (t.expenses || []).filter(e => ids.includes(e.id) || descs.includes(e.desc));
 }
 function guiaDetailsHtml(p){
   const ed = guiaCanEdit();
@@ -3337,6 +3354,12 @@ function guiaAction(act, el, t){
   if(act === 'g-tab'){ guiaUI.tab = el.dataset.v; renderTripsView(); return true; }
   if(act === 'g-day'){ guiaUI.days[el.dataset.city] = el.dataset.v; renderTripsView(); return true; }
   if(act === 'g-open'){ guiaOpen(el.dataset.k); return true; }
+  if(act === 'g-pday'){ guiaUI.tab = 'porto'; guiaUI.days.porto = el.dataset.v; renderTripsView(); return true; }
+  if(act === 'g-pimport'){
+    if(!tripsLoaded) return true;
+    if(!guiaUI.importArmed){ guiaUI.importArmed = true; renderTripsView(); return true; }
+    guiaUI.importArmed = false; portoImportApply(t); renderTripsView(); return true;
+  }
   if(act === 'g-stay'){ guiaOpenStay(el.dataset.v); return true; }
   if(act === 'g-exp'){ if(tripsLoaded) openExpenseSheet(null, {date:el.dataset.v}); return true; }
   if(act === 'g-tras'){
@@ -3379,6 +3402,182 @@ function guiaAction(act, el, t){
   });
 })();
 let guiaDiaryTimer = null;
+
+// =====================================================================
+// GUIA DO PORTO (13/12/2026)
+// Pedido do Danilo: levar a mesma ideia do guia da Espanha para a viagem ao Porto
+// (já feita, 29/10 a 03/11/2026): dia a dia com fotos, diário, lugares com história,
+// gastos por categoria e anexos. Tudo editável no app.
+// Decisões:
+// - A viagem é reconhecida pelo nome ("Porto"). Usa as mesmas telas do guia da Espanha.
+// - Marcações, diário e anexos ficam na mesma chave do guia (app_data 'guia_espanha');
+//   as chaves dos itens do Porto começam com "p" e não se misturam com as da Espanha.
+// - Os gastos anotados na conversa NÃO são gravados sozinhos: a aba Gastos mostra o botão
+//   "Organizar gastos do Porto", e só ao tocar (duas vezes, para confirmar) eles entram.
+// =====================================================================
+GUIA_CITY.porto = {name:'Porto', range:'29/10–03/11', nights:5};
+GUIA_DAYS.porto = [
+  {iso:'2026-10-29', wd:'qui', tag:'Chegada', title:'Chegada, Bolhão e Ribeira', sub:'FlixBus de Lisboa, almoço no Bolhão e fim de tarde no Cais da Ribeira.',
+   items:[
+     {k:'p29-bus', slot:'manha', kind:'move', name:'FlixBus Lisboa → Porto', sub:'€ 5,49 por pessoa', pp:5.49, exps:['FlixBus ida Lisboa → Porto']},
+     {k:'p29-ribeira', slot:'tarde', kind:'tour', name:'Volta pelo centro e Cais da Ribeira', pp:0, img:'porto-ribeira', info:'Cais da Ribeira'},
+     {k:'p29-airbnb', slot:'noite', kind:'stay', name:'Check-in no Airbnb', sub:'5 noites, até 03/11', exps:['Airbnb (5 noites)']},
+   ],
+   food:[{k:'p29-bolhao', when:'Almoço', name:'Mercado do Bolhão', sub:'Mix de queijos, crepe, vinho e água', pp:18, img:'porto-bolhao', info:'Mercado do Bolhão', exps:['Almoço Bolhão']}],
+   sleep:{txt:'Airbnb · noite 1 de 5'}},
+  {iso:'2026-10-30', wd:'sex', tag:'Dia 2', title:'Lello, Aviz e Clérigos', sub:'Livraria Lello, almoço no Aviz Café e vinho no BASE, ao lado da Torre dos Clérigos.',
+   items:[
+     {k:'p30-lello', slot:'manha', kind:'tour', name:'Livraria Lello', pp:15.95, img:'porto-lello', info:'Livraria Lello', exps:['Ingresso Livraria Lello', 'Souvenir Livraria Lello']},
+     {k:'p30-clerigos', slot:'tarde', kind:'tour', name:'Torre dos Clérigos', pp:0, info:'Torre dos Clérigos', note:'Fotos em frente à torre.'},
+     {k:'p30-base', slot:'tarde', kind:'tour', name:'BASE Porto', pp:0, img:'porto-base-vinho', info:'BASE Porto', note:'Bar ao ar livre no jardim ao lado dos Clérigos.', exps:['Vinho no BASE']},
+   ],
+   food:[{k:'p30-aviz', when:'Almoço', name:'Aviz Café', sub:'Bacalhau com natas', pp:15, img:'porto-aviz', exps:['Almoço Aviz Café']}],
+   sleep:{txt:'Airbnb · noite 2 de 5'}},
+  {iso:'2026-10-31', wd:'sáb', tag:'Dia 3', title:'São Bento, vinho e Douro', sub:'Estação de São Bento, Museu do Vinho, passeio de barco e hambúrguer na volta.',
+   items:[
+     {k:'p31-saobento', slot:'manha', kind:'tour', name:'Estação de São Bento', pp:0, img:'porto-saobento', info:'Estação de São Bento'},
+     {k:'p31-museu', slot:'tarde', kind:'tour', name:'Museu do Vinho do Porto', pp:4, img:'porto-museu-vinho', info:'Museu do Vinho do Porto', exps:['Museu do Vinho do Porto']},
+     {k:'p31-barco', slot:'tarde', kind:'tour', name:'Passeio de barco pelo Douro', pp:20, img:'porto-barco', info:'Passeio das 6 pontes', exps:['Passeio de barco']},
+   ],
+   food:[
+     {k:'p31-chopp', when:'Tarde', name:'Chopp Super Bock na Ribeira', sub:'Pago em dinheiro', pp:5, img:'porto-chopp-ribeira', exps:['Chopp Super Bock na Ribeira']},
+     {k:'p31-hamb', when:'Jantar', name:'Hambúrguer', sub:'Na volta do passeio', pp:12.5, img:'porto-hamburguer', exps:['Hambúrguer']},
+   ],
+   sleep:{txt:'Airbnb · noite 3 de 5'}},
+  {iso:'2026-11-01', wd:'dom', tag:'Dia 4', title:'Foz do Douro e Taylor’s', sub:'Onde o rio encontra o mar, visita à Taylor’s com prova e jantar no S. Martino.',
+   items:[
+     {k:'p01-foz', slot:'manha', kind:'tour', name:'Foz do Douro', pp:0, info:'Foz do Douro', note:'Praia onde o Douro encontra o mar.'},
+     {k:'p01-taylors', slot:'tarde', kind:'tour', name:'Taylor’s (visita e prova de vinhos)', pp:25, img:'porto-taylors', info:'Taylor’s', exps:['Ingresso Taylor’s']},
+   ],
+   food:[
+     {k:'p01-chopp', when:'Tarde', name:'Chopp na Foz', sub:'Pago em dinheiro', pp:5, img:'porto-foz', exps:['Chopp na Foz do Douro']},
+     {k:'p01-queijo', when:'Na prova', name:'Tábua de queijos na Taylor’s', pp:10, img:'porto-taylors-queijo', exps:['Queijo na Taylor’s']},
+     {k:'p01-smartino', when:'Jantar', name:'S. Martino', sub:'Massa gratinada', pp:16, img:'porto-smartino', exps:['Jantar S. Martino']},
+   ],
+   sleep:{txt:'Airbnb · noite 4 de 5'}},
+  {iso:'2026-11-02', wd:'seg', tag:'Dia 5', title:'Palácio de Cristal e Dragão', sub:'Almoço em casa, jardins, Estádio do Dragão e Capela das Almas no fim do dia.',
+   items:[
+     {k:'p02-palacio', slot:'manha', kind:'tour', name:'Jardins do Palácio de Cristal', pp:0, img:'porto-palacio', info:'Jardins do Palácio de Cristal'},
+     {k:'p02-dragao', slot:'tarde', kind:'tour', name:'Estádio do Dragão (por fora)', pp:0, img:'porto-dragao', info:'Estádio do Dragão'},
+     {k:'p02-capela', slot:'noite', kind:'tour', name:'Capela das Almas', pp:0, img:'porto-capela', info:'Capela das Almas'},
+   ],
+   food:[{k:'p02-mercado', when:'Almoço', name:'Almoço em casa', sub:'Compras no supermercado', pp:9, exps:['Mercado']}],
+   sleep:{txt:'Airbnb · noite 5 de 5 · check-out amanhã'}},
+  {iso:'2026-11-03', wd:'ter', tag:'Volta', title:'Porto → Lisboa', sub:'Check-out e FlixBus de volta para casa.',
+   items:[
+     {k:'p03-bus', slot:'manha', kind:'move', name:'FlixBus Porto → Lisboa', sub:'€ 4,99 por pessoa', pp:4.99, exps:['FlixBus volta Porto → Lisboa']},
+   ],
+   food:[], sleep:{txt:'Em casa, em Lisboa'}},
+];
+Object.assign(GUIA_DATA.info, {
+  'Cais da Ribeira':{h:'É o coração do centro histórico do Porto, à beira do Douro, com casas coloridas empilhadas na encosta. O centro histórico é Patrimônio Mundial da UNESCO desde 1996.', c:['Do outro lado do rio ficam as caves do vinho do Porto, em Vila Nova de Gaia.','A Ponte Luís I liga a Ribeira a Gaia, com um tabuleiro embaixo para carros e pedestres e outro em cima para o metrô.']},
+  'Mercado do Bolhão':{h:'Mercado tradicional do Porto, com prédio do início do século XX. Passou por uma grande restauração e reabriu em 2022, mantendo as bancas de peixe, frutas, queijos e petiscos.', c:['É um dos mercados mais antigos e conhecidos da cidade.','Além das bancas, tem pequenos restaurantes para comer ali mesmo.']},
+  'Livraria Lello':{h:'Aberta em 1906, é famosa pela fachada neogótica, pelo vitral no teto e pela escadaria vermelha em curva no centro da loja.', c:['A entrada é paga, e o valor do ingresso pode ser descontado na compra de um livro.','Muita gente associa a livraria ao Harry Potter, mas a própria autora já disse que nunca a visitou.']},
+  'Torre dos Clérigos':{h:'Torre barroca do século XVIII, projetada pelo arquiteto italiano Nicolau Nasoni. Por muito tempo foi o ponto mais alto da cidade.', c:['São cerca de 240 degraus até o topo.','Servia de referência para os barcos que chegavam pelo Douro.']},
+  'BASE Porto':{h:'Bar ao ar livre num jardim suspenso ao lado da Torre dos Clérigos, sobre a galeria comercial da Praça de Lisboa, com oliveiras e gramado.', c:['É um dos lugares preferidos para um vinho no fim de tarde com vista para a torre.']},
+  'Estação de São Bento':{h:'Estação de trem inaugurada no início do século XX, no lugar de um antigo convento. O saguão é coberto por painéis de azulejos azuis de Jorge Colaço.', c:['São cerca de 20 mil azulejos, contando cenas da história de Portugal e da vida no campo.','Continua sendo uma estação em funcionamento, com trens para Braga, Guimarães e Aveiro.']},
+  'Museu do Vinho do Porto':{h:'Museu que conta a história do vinho do Porto e da sua ligação com a cidade, o rio Douro e o comércio com a Inglaterra.', c:['Explica a diferença entre os estilos Tawny, Ruby e Branco, como no painel da foto.']},
+  'Passeio das 6 pontes':{h:'Passeio de barco rabelo pelo Douro, passando sob as seis pontes que ligam o Porto a Vila Nova de Gaia.', c:['O barco rabelo era usado para levar os barris de vinho do Alto Douro até as caves de Gaia.','A Ponte Luís I foi projetada por Théophile Seyrig, que trabalhou com Gustave Eiffel; a Ponte D. Maria Pia é do próprio escritório de Eiffel.']},
+  'Foz do Douro':{h:'Bairro à beira-mar onde o rio Douro encontra o Oceano Atlântico, com calçadão, praias e o Farol de Felgueiras no fim do molhe.', c:['Foi uma área de veraneio da elite do Porto no século XIX.','Em dias de mar agitado, as ondas passam por cima do molhe do farol.']},
+  'Taylor’s':{h:'Fundada em 1692, é uma das casas de vinho do Porto mais antigas ainda em atividade. As caves ficam em Vila Nova de Gaia, com tonéis gigantes de carvalho.', c:['O vinho envelhece nas caves de Gaia por causa do clima mais ameno à beira do rio.','A visita termina com a prova de vinhos, que já vem incluída no ingresso.']},
+  'Jardins do Palácio de Cristal':{h:'Jardins românticos do século XIX, com uma das vistas mais bonitas do Douro e da Ponte da Arrábida. O palácio original, de vidro e ferro, foi demolido em meados do século XX.', c:['No lugar do palácio foi construído o pavilhão que hoje se chama Super Bock Arena.','Os jardins têm pavões e galos soltos pelo caminho.']},
+  'Estádio do Dragão':{h:'Casa do FC Porto, inaugurado em 2003 para a Eurocopa de 2004. Ao lado fica o Museu do FC Porto, com a estrela azul na entrada.', c:['O FC Porto foi campeão europeu em 1987 e em 2004.']},
+  'Capela das Almas':{h:'Capela na Rua de Santa Catarina com as paredes de fora inteiramente cobertas de azulejos azuis e brancos, colocados no início do século XX.', c:['São cerca de 16 mil azulejos, com cenas da vida de São Francisco de Assis e Santa Catarina.']},
+});
+
+// Gastos anotados na conversa (13/12/2026). IOF de 3,5% já somado nas compras no cartão.
+const PORTO_IMPORT_NEW = [
+  {date:'2026-10-29', cat:'transporte', desc:'FlixBus ida Lisboa → Porto', value:10.98},
+  {date:'2026-10-29', cat:'hospedagem', desc:'Airbnb (5 noites)', value:296},
+  {date:'2026-10-30', cat:'passeios', desc:'Ingresso Livraria Lello', value:33.02},
+  {date:'2026-10-30', cat:'souvenir', desc:'Souvenir Livraria Lello', value:49.86},
+  {date:'2026-10-30', cat:'comida', desc:'Almoço Aviz Café', value:30},
+  {date:'2026-10-30', cat:'comida', desc:'Vinho no BASE', value:10},
+  {date:'2026-10-31', cat:'passeios', desc:'Museu do Vinho do Porto', value:8},
+  {date:'2026-10-31', cat:'comida', desc:'Hambúrguer', value:25},
+  {date:'2026-11-01', cat:'comida', desc:'Chopp na Foz do Douro', value:10},
+  {date:'2026-11-01', cat:'passeios', desc:'Ingresso Taylor’s', value:51.75},
+  {date:'2026-11-01', cat:'comida', desc:'Queijo na Taylor’s', value:20.70},
+  {date:'2026-11-01', cat:'comida', desc:'Jantar S. Martino', value:32.09},
+  {date:'2026-11-03', cat:'transporte', desc:'FlixBus volta Porto → Lisboa', value:9.98},
+];
+// Gastos que já estavam no app (lista em dinheiro): só ganham a data do dia (e um nome mais claro).
+const PORTO_IMPORT_DATE = [
+  {match:/^almo[cç]o bolh/i, date:'2026-10-29', desc:'Almoço Bolhão'},
+  {match:/^passe/i, date:'2026-10-29'},
+  {match:/^cerveja/i, date:'2026-10-31', desc:'Chopp Super Bock na Ribeira'},
+  {match:/^passeio de barco/i, date:'2026-10-31', desc:'Passeio de barco'},
+  {match:/^mercado/i, date:'2026-11-02', desc:'Mercado'},
+];
+function portoImportPlan(t){
+  const ex = t.expenses || [];
+  const has = d => ex.some(e => (e.desc || '').trim().toLowerCase() === d.toLowerCase());
+  const add = PORTO_IMPORT_NEW.filter(n => !has(n.desc));
+  const upd = PORTO_IMPORT_DATE.map(u => ({u, e: ex.find(e => u.match.test((e.desc || '').trim()) && (e.date !== u.date || (u.desc && e.desc !== u.desc)))})).filter(x => x.e);
+  return {add, upd};
+}
+function portoImportApply(t){
+  const {add, upd} = portoImportPlan(t);
+  t.expenses = t.expenses || [];
+  add.forEach(n => t.expenses.push({id:tvId(), ...n}));
+  upd.forEach(({u, e}) => { e.date = u.date; if(u.desc) e.desc = u.desc; });
+  persistTrips();
+  return add.length + upd.length;
+}
+
+function portoOverview(t){
+  const spent = tvSpent(t);
+  return `<div class="tv-stats">
+      <div class="tv-stat"><div class="tv-eyebrow">Duração</div><div class="tv-stat-val">5 noites</div><div class="tv-small">29/10 a 03/11/2026</div></div>
+      <div class="tv-stat"><div class="tv-eyebrow">Total gasto</div><div class="tv-stat-val">${tvEur(spent)}</div><div class="tv-small">para os dois</div></div>
+    </div>
+    <div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:10px">Os dias</div>
+      ${GUIA_DAYS.porto.map(d => `<div class="g-it" data-act="g-pday" data-v="${d.iso}">
+        <div class="g-th g-th-ic"><b style="font:700 16px Outfit,sans-serif">${d.iso.slice(8)}</b></div>
+        <div class="g-it-main"><div class="g-it-name">${escapeHtml(d.title)}</div><div class="tv-small">${d.wd} · ${escapeHtml(d.sub)}</div></div>
+        <i class="ti ti-chevron-right" aria-hidden="true" style="color:var(--ink-soft)"></i></div>`).join('')}
+    </div>`;
+}
+function portoBudget(t){
+  const exps = t.expenses || [];
+  const tot = exps.reduce((a,e) => a + (Number(e.value)||0), 0);
+  let html = `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:8px">Por categoria</div>
+    <div class="g-btot" style="grid-template-columns:1fr 1fr"><div><span>Total gasto</span><b>${tvEur(tot)}</b></div><div><span>Por pessoa</span><b>${tvEur(tot/2)}</b></div></div>`;
+  TV_CAT_ORDER.forEach(c => {
+    const list = exps.filter(e => e.cat === c);
+    if(!list.length) return;
+    const sp = list.reduce((a,e) => a + (Number(e.value)||0), 0);
+    const cc = TV_CATS[c];
+    html += `<details class="g-cat"><summary><div class="tv-ic" style="background:${cc.bg};color:${cc.fg}"><i class="ti ${cc.icon}" aria-hidden="true"></i></div>
+      <div class="g-cat-main"><div class="g-it-name">${cc.label}</div><div class="tv-small">${list.length} ${list.length === 1 ? 'gasto' : 'gastos'} · ${tvEur(sp)} · ${Math.round(sp/tot*100)}% do total</div>
+      <div class="g-bar"><i style="width:${Math.round(sp/tot*100)}%"></i></div></div><i class="ti ti-chevron-down g-chev" aria-hidden="true"></i></summary>
+      ${list.map(e => `<div class="g-brow" data-act="${tripsLoaded ? 'edit-exp' : ''}" data-eid="${e.id}" style="cursor:pointer"><div><div>${escapeHtml(e.desc || cc.label)}</div><div class="tv-small">${e.date ? e.date.split('-').reverse().slice(0,2).join('/') : 'sem data'}${(e.files||[]).length ? ' · ' + e.files.length + ' anexo(s)' : ''}</div></div><b>${tvEur(e.value)}</b></div>`).join('')}
+    </details>`;
+  });
+  html += `</div>`;
+  // Botão de organizar: só aparece enquanto houver algo a lançar ou datar.
+  const plan = portoImportPlan(t);
+  const n = plan.add.length + plan.upd.length;
+  if(n && tripsLoaded){
+    html += `<div class="tv-sec g-import"><div class="tv-eyebrow" style="margin-bottom:6px">Gastos anotados na conversa</div>
+      <div class="tv-small" style="margin-bottom:8px">${plan.add.length} gastos novos (cartão, FlixBus, Airbnb, BASE, Taylor’s…) e ${plan.upd.length} gastos que já estavam no app vão ganhar a data do dia. Depois dá para corrigir qualquer um tocando nele.</div>
+      <ul class="g-ul" style="font-size:12.5px;margin-bottom:8px">${plan.add.map(a => `<li>${a.date.split('-').reverse().slice(0,2).join('/')} · ${escapeHtml(a.desc)} · ${tvEur(a.value)}</li>`).join('')}${plan.upd.map(x => `<li>${x.u.date.split('-').reverse().slice(0,2).join('/')} · ${escapeHtml(x.e.desc)}${x.u.desc && x.u.desc !== x.e.desc ? ' → ' + escapeHtml(x.u.desc) : ''} (já lançado)</li>`).join('')}</ul>
+      <button class="g-btn-sun" style="width:100%" data-act="g-pimport">${guiaUI.importArmed ? 'Toque de novo para confirmar' : 'Organizar gastos do Porto'}</button></div>`;
+  }
+  return html;
+}
+function portoDetail(t, parts){
+  const spent = tvSpent(t);
+  const tabs = [['geral','Visão geral','Resumo e checklist'],['porto','Dia a dia','29/10 a 03/11'],['gastos','Gastos', tvEur(spent) + ' no total']];
+  let html = parts.cover.replace('Datas a definir', '29/10 a 03/11/2026');
+  html += `<div class="g-tiles g-tiles3" role="tablist">${tabs.map(([k,l,s]) =>
+    `<button class="g-tile ${guiaUI.tab===k?'on':''}" role="tab" aria-selected="${guiaUI.tab===k}" data-act="g-tab" data-v="${k}"><b>${l}</b><span>${s}</span></button>`).join('')}</div>`;
+  if(!guiaCanEdit()) html += `<div class="tv-warn">Sem conexão. Dá para consultar, mas marcar, escrever e lançar gastos só volta quando a internet voltar.</div>`;
+  if(guiaUI.tab === 'porto') html += guiaCity(t, 'porto');
+  else if(guiaUI.tab === 'gastos') html += portoBudget(t) + (parts.money || '').slice(Math.max(0, (parts.money || '').lastIndexOf('<div class="tv-sec"')));
+  else html += portoOverview(t) + guiaRestFiltered(parts.rest);
+  return html;
+}
 
 initTripsHandlers();
 
