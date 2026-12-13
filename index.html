@@ -695,6 +695,10 @@
   .g-bar i.over{background:#b3261e;}
   .g-brow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--blue-line);margin-top:8px;padding-top:8px;font-size:13px;}
   .g-ok{color:#1b7f4b;font-weight:600;font-size:12px;}
+  /* Escolher traslado (13/12/2026) */
+  .g-opt-pick{cursor:pointer;border-radius:8px;padding:8px 6px;margin:0 -6px;}
+  .g-opt-pick:hover,.g-opt-pick:focus-visible{background:var(--blue-tint);outline:none;}
+  .g-link{background:none;border:0;color:var(--blue);font-family:Inter,sans-serif;font-size:12.5px;font-weight:600;padding:8px 0 0;cursor:pointer;}
   .g-opt-tag{font-size:10px;font-weight:600;color:var(--ink-soft);background:var(--blue-tint);border-radius:99px;padding:1px 7px;vertical-align:middle;}
   .g-it.done .g-it-name{text-decoration:line-through;color:var(--ink-soft);}
   .g-it-main{flex:1;min-width:0;}
@@ -2501,9 +2505,9 @@ GUIA_DATA.info['Bairro Santa Cruz'] = {h:'Foi a judiaria (bairro judeu) de Sevil
 // 13/12/2026: Madrid e Barcelona montadas no mesmo formato de Sevilha, a pedido do Danilo.
 const GUIA_DAYS = {
  sev:[
-  {iso:'2027-01-02', wd:'sáb', tag:'Chegada', title:'Lisboa → Sevilha', sub:'Dia de estrada: chegada à noite e jantar de tapas.',
+  {iso:'2027-01-02', wd:'sáb', tag:'Chegada', title:'Lisboa → Sevilha', sub:'Saída {d0} e chegada {a0} em Sevilha.',
    items:[
-     {k:'s02-bus', slot:'manha', kind:'move', name:'Ônibus FlixBus Lisboa → Sevilha', sub:'Oriente 11:10 → Plaza de Armas 19:15 · direto', pp:54.69},
+     {k:'s02-bus', kind:'move', leg:0},
      {k:'s02-checkin', slot:'noite', kind:'stay', name:'Check-in na Minicasa', sub:'Metrô até San Juan de Aznalfarache (~25 min)', ref:'minicasa'},
    ],
    food:[{k:'s02-rinconcillo', when:'Jantar', ref:'El Rinconcillo'}],
@@ -2525,17 +2529,17 @@ const GUIA_DAYS = {
    ],
    food:[{k:'s04-blanca', when:'Almoço', ref:'Blanca Paloma (Triana)'},{k:'s04-eslava', when:'Jantar', ref:'Espacio Eslava'}],
    sleep:{ref:'minicasa', txt:'Noite 3 de 3 · check-out amanhã cedo'}},
-  {iso:'2027-01-05', wd:'ter', tag:'Partida', title:'Sevilha → Madrid', sub:'Sair cedo: o trem sai 07:13 de Santa Justa.',
+  {iso:'2027-01-05', wd:'ter', tag:'Partida', title:'Sevilha → Madrid', sub:'O trem para Madrid sai {d1}.',
    items:[
      {k:'s05-checkout', slot:'manha', kind:'stay', name:'Check-out da Minicasa', sub:'Táxi até Santa Justa (~20 min)', ref:'minicasa'},
-     {k:'s05-trem', slot:'manha', kind:'move', name:'Trem Ouigo Sevilha → Madrid', sub:'Santa Justa 07:13 → Atocha 09:52', pp:19},
+     {k:'s05-trem', kind:'move', leg:1},
    ],
    food:[], sleep:{txt:'Esta noite já é em Madrid (aba Madrid)'}},
  ],
  mad:[
-  {iso:'2027-01-05', wd:'ter', tag:'Chegada', title:'Chegada e Cabalgata de Reyes', sub:'Chegam 09:52 em Atocha. À noite, o desfile dos Reis Magos.',
+  {iso:'2027-01-05', wd:'ter', tag:'Chegada', title:'Chegada e Cabalgata de Reyes', sub:'Chegam {a1} em Madrid. À noite, o desfile dos Reis Magos.',
    items:[
-     {k:'m05-trem', slot:'manha', kind:'move', name:'Chegada do trem em Atocha', sub:'09:52 · Ouigo vindo de Sevilha', pp:0},
+     {k:'m05-trem', kind:'move', leg:1, arrive:true},
      {k:'m05-checkin', slot:'manha', kind:'stay', name:'Deixar as malas no apartamento', sub:'Barrio de las Letras, ~10 min a pé de Atocha', ref:'letras'},
      {k:'m05-cabalgata', slot:'noite', kind:'tour', ref:'Cabalgata de Reyes'},
    ],
@@ -2567,17 +2571,17 @@ const GUIA_DAYS = {
    ],
    food:[{k:'m08-sanmiguel', when:'Jantar', ref:'Mercado de San Miguel'},{k:'m08-sangines', when:'Sobremesa', ref:'Chocolatería San Ginés'}],
    sleep:{ref:'letras', txt:'Noite 4 de 4 · check-out amanhã'}},
-  {iso:'2027-01-09', wd:'sáb', tag:'Partida', title:'Madrid → Barcelona', sub:'Trem sem madrugar: 09:59 de Atocha.',
+  {iso:'2027-01-09', wd:'sáb', tag:'Partida', title:'Madrid → Barcelona', sub:'O trem para Barcelona sai {d2}.',
    items:[
      {k:'m09-checkout', slot:'manha', kind:'stay', name:'Check-out do apartamento', sub:'~10 min a pé até Atocha', ref:'letras'},
-     {k:'m09-trem', slot:'manha', kind:'move', name:'Trem Madrid → Barcelona', sub:'Atocha 09:59 → Sants 13:24 · trem 06013', pp:24.79},
+     {k:'m09-trem', kind:'move', leg:2},
    ],
    food:[], sleep:{txt:'Esta noite já é em Barcelona (aba Barcelona)'}},
  ],
  bcn:[
-  {iso:'2027-01-09', wd:'sáb', tag:'Chegada', title:'Chegada e Bairro Gótico', sub:'Chegam 13:24 em Sants. Tarde a pé pelo Gótico e El Born.',
+  {iso:'2027-01-09', wd:'sáb', tag:'Chegada', title:'Chegada e Bairro Gótico', sub:'Chegam {a2} em Barcelona. Depois, a pé pelo Gótico e El Born.',
    items:[
-     {k:'b09-trem', slot:'tarde', kind:'move', name:'Chegada do trem em Sants', sub:'13:24 · vindo de Madrid', pp:0},
+     {k:'b09-trem', kind:'move', leg:2, arrive:true},
      {k:'b09-gotico', slot:'tarde', kind:'tour', ref:'Bairro Gótico + El Born'},
    ],
    food:[{k:'b09-catalana', when:'Jantar', ref:'Cervecería Catalana'}],
@@ -2623,10 +2627,10 @@ const GUIA_DAYS = {
    ],
    food:[{k:'b15-despedida', when:'Jantar', name:'Jantar de despedida', sub:'Escolham um lugar especial'}],
    sleep:{txt:'A definir: falta hospedagem para 14 e 15/01'}},
-  {iso:'2027-01-16', wd:'sáb', tag:'Partida', title:'Barcelona → Lisboa', sub:'Dia livre e voo à noite.',
+  {iso:'2027-01-16', wd:'sáb', tag:'Partida', title:'Barcelona → Lisboa', sub:'Volta para Lisboa: saída {d3}.',
    items:[
      {k:'b16-aero', slot:'tarde', kind:'move', name:'Ir para o aeroporto El Prat', sub:'Aerobus ou trem R2', pp:0},
-     {k:'b16-voo', slot:'noite', kind:'move', name:'Voo Ryanair FR3078 → Lisboa', sub:'El Prat 20:30 → Lisboa 21:35 · mala de 10 kg', pp:54.54, plane:true},
+     {k:'b16-voo', kind:'move', leg:3},
    ],
    food:[], sleep:{txt:'Em casa, em Lisboa'}},
  ],
@@ -2638,7 +2642,52 @@ const GUIA_CITY = {
   bcn:{name:'Barcelona', range:'09–16/01', nights:7},
 };
 
-let guia = {done:{}, extra:{}, diary:{}, reviews:{}};
+
+// ---------- Visão geral com os números do guia (13/12/2026) ----------
+// A ficha antiga mostrava 9 dias, € 440 e um roteiro de 2/3/3 noites. No guia, a Visão
+// geral usa as datas, noites e orçamento combinados. "Roteiro" e "Como ir" antigos saem
+// (o guia já tem cidades e traslados); Melhor época, Checklist e Notas continuam.
+function guiaOverview(){
+  const hl = {sev:'Alcázar, Catedral, flamenco e Triana', mad:'Cabalgata de Reyes, Prado, Palácio Real e Toledo', bcn:'Sagrada Família, Park Güell, Gótico e Barceloneta'};
+  return `<div class="tv-stats">
+      <div class="tv-stat"><div class="tv-eyebrow">Duração</div><div class="tv-stat-val">14 noites</div><div class="tv-small">02 a 16/01/2027</div></div>
+      <div class="tv-stat"><div class="tv-eyebrow">Total estimado</div><div class="tv-stat-val">${tvEur(guiaBudgetTotal())}</div><div class="tv-small">para os dois</div></div>
+    </div>
+    <div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:10px">Roteiro</div>
+      ${['sev','mad','bcn'].map(k => `<div class="g-it" data-act="g-tab" data-v="${k}"><div class="g-th g-th-ic"><i class="ti ti-map-pin" aria-hidden="true"></i></div>
+        <div class="g-it-main"><div class="g-it-name">${GUIA_CITY[k].name} · ${GUIA_CITY[k].nights} noites</div><div class="tv-small">${GUIA_CITY[k].range} · ${hl[k]}</div></div>
+        <i class="ti ti-chevron-right" aria-hidden="true" style="color:var(--ink-soft)"></i></div>`).join('')}
+    </div>`;
+}
+function guiaRestFiltered(rest){
+  const parts = rest.split('<div class="tv-sec">');
+  return parts.map((p, i) => i === 0 ? p : '<div class="tv-sec">' + p)
+    .filter(p => !/tv-eyebrow"[^>]*>(Roteiro|Como ir)</.test(p)).join('');
+}
+
+// ---------- Traslado escolhido (13/12/2026) ----------
+// Pedido do Danilo: tocar numa das "outras opções" faz dela a opção escolhida.
+// A escolha fica em guia.tras {trecho: opção} e atualiza o dia a dia e os gastos previstos.
+function guiaLegIdx(i){
+  const leg = GUIA_DATA.TR[i];
+  const c = guia.tras && guia.tras[i];
+  if(c != null && leg.o[c]) return +c;
+  return Math.max(0, leg.o.findIndex(o => o[9] === 'rec'));
+}
+function guiaLeg(i){ return GUIA_DATA.TR[i].o[guiaLegIdx(i)]; }
+function guiaSlotOf(hhmm){ const h = parseInt(hhmm, 10); return h < 12 ? 'manha' : h < 18 ? 'tarde' : 'noite'; }
+function guiaTxt(str){ return String(str || '').replace(/\{([da])(\d)\}/g, (m, k, i) => { const o = guiaLeg(+i); return o ? (k === 'd' ? o[2] : o[3]) : ''; }); }
+function guiaLegItem(it){
+  const o = guiaLeg(it.leg), legName = GUIA_DATA.TR[it.leg].leg;
+  const [orig, dest] = o[6].split(' → ');
+  if(it.arrive) return {...it, slot: guiaSlotOf(o[3]), name:`Chegada em ${dest}`, sub:`${o[3]} · ${o[1]}`, pp:0};
+  return {...it, slot: guiaSlotOf(o[2]), name:`${o[0]} ${o[1]} · ${legName}`, sub:`${orig} ${o[2]} → ${dest} ${o[3]} · ${o[4]}`, pp:o[5], plane: o[0] === 'Avião'};
+}
+function guiaDayItems(d){ return d.items.map(it => it.leg != null ? guiaLegItem(it) : it); }
+function guiaTransportEst(){ return GUIA_DATA.TR.reduce((a, l, i) => a + guiaLeg(i)[5] * 2, 0) + 169.96; }
+function guiaBudgetTotal(){ return 4580 - 476 + guiaTransportEst(); }
+
+let guia = {done:{}, extra:{}, diary:{}, reviews:{}, tras:{}};
 let guiaLoaded = false;   // mesma proteção das viagens: sem carregar, nada é salvo
 let guiaUI = {tab:'geral', days:{}, panel:null};
 
@@ -2646,7 +2695,7 @@ function guiaIsTrip(t){ return !!t && (t.id === 'seed-espanha' || /sevilha/i.tes
 function guiaCanEdit(){ return tripsLoaded && guiaLoaded; }
 function guiaFix(v){
   const g = (v && typeof v === 'object') ? v : {};
-  return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}};
+  return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}, tras:g.tras||{}};
 }
 
 let guiaSaveTimer = null;
@@ -2682,7 +2731,7 @@ function guiaStay(id){ return GUIA_DATA.stay.find(s => s.id === id) || null; }
 function guiaAllItems(){
   const out = {};
   Object.keys(GUIA_DAYS).forEach(city => GUIA_DAYS[city].forEach(d => {
-    d.items.forEach(it => out[it.k] = {...it, iso:d.iso, city});
+    guiaDayItems(d).forEach(it => out[it.k] = {...it, iso:d.iso, city});
     d.food.forEach(f => out[f.k] = {...f, kind:'food', iso:d.iso, city});
   }));
   return out;
@@ -2717,13 +2766,15 @@ function guiaDetail(t, parts){
     ['rec','Recomendação','Melhor custo-benefício'],
     ['gastos','Gastos', tvEur(spent) + ' lançados'],
   ];
-  let html = parts.cover;
+  // A ficha antiga diz "Datas a definir"; no guia as datas já estão fechadas.
+  let html = parts.cover.replace('Datas a definir', '02 a 16/01/2027');
   html += `<div class="g-tiles" role="tablist">${tabs.map(([k,l,s]) =>
     `<button class="g-tile ${guiaUI.tab===k?'on':''}" role="tab" aria-selected="${guiaUI.tab===k}" data-act="g-tab" data-v="${k}"><b>${l}</b><span>${s}</span></button>`).join('')}</div>`;
-  html += `<div class="g-pick"><b>Orçamento ${tvEur(GUIA_BUDGET)}</b><span>gasto até agora ${tvEur(spent)} (${Math.round(spent/GUIA_BUDGET*100)}%)</span></div>`;
+  const bud = guiaBudgetTotal();
+  html += `<div class="g-pick"><b>Orçamento ${tvEur(bud)}</b><span>gasto até agora ${tvEur(spent)} (${Math.round(spent/bud*100)}%)</span></div>`;
   if(!guiaCanEdit()) html += `<div class="tv-warn">Sem conexão. Dá para consultar o guia, mas marcar, escrever e lançar gastos só volta quando a internet voltar.</div>`;
   const tab = guiaUI.tab;
-  if(tab === 'geral') html += parts.stats + parts.rest;
+  if(tab === 'geral') html += guiaOverview() + guiaRestFiltered(parts.rest);
   else if(tab === 'gastos'){
     // O bloco antigo "Planejado x gasto" usa o total da ficha (€ 440, desatualizado);
     // no guia ele é substituído pelo previsto x gasto por categoria. Fica só a lista de gastos.
@@ -2765,9 +2816,9 @@ function guiaCity(t, city){
       <span>${x.wd}</span><b>${x.iso.slice(8)}</b><i>${x.tag}</i>${n ? `<em>${n}/${all.length} ✓</em>` : ''}</button>`;
   }).join('')}</div>`;
 
-  html += `<div class="tv-sec"><div class="g-dt">${guiaDayTitle(d)}</div><div class="tv-small" style="margin-bottom:4px">${escapeHtml(d.sub)}</div>`;
+  html += `<div class="tv-sec"><div class="g-dt">${guiaDayTitle(d)}</div><div class="tv-small" style="margin-bottom:4px">${escapeHtml(guiaTxt(d.sub))}</div>`;
   GUIA_SLOTS.forEach(([s, label]) => {
-    const its = d.items.filter(i => i.slot === s);
+    const its = guiaDayItems(d).filter(i => i.slot === s);
     if(!its.length) return;
     html += `<div class="g-lb">${label}</div>` + its.map(i => guiaRow(i, guiaResolve(i))).join('');
   });
@@ -2820,21 +2871,25 @@ function guiaCity(t, city){
 function guiaDayTitle(d){ const [y,m,dd] = d.iso.split('-'); return `${d.wd[0].toUpperCase()+d.wd.slice(1)}, ${dd}/${m} · ${escapeHtml(d.title)}`; }
 
 function guiaTras(){
-  return GUIA_DATA.TR.map(leg => {
-    const rec = leg.o.find(o => o[9] === 'rec');
-    const others = leg.o.filter(o => o !== rec);
-    const ic = m => m === 'Avião' ? 'ti-plane' : m === 'Trem' ? 'ti-train' : 'ti-bus';
+  const ed = guiaCanEdit();
+  const ic = m => m === 'Avião' ? 'ti-plane' : m === 'Trem' ? 'ti-train' : 'ti-bus';
+  return GUIA_DATA.TR.map((leg, i) => {
+    const ci = guiaLegIdx(i), ch = leg.o[ci];
+    const isRec = ch[9] === 'rec';
+    const recIdx = leg.o.findIndex(o => o[9] === 'rec');
+    const others = leg.o.map((o, j) => [o, j]).filter(([o, j]) => j !== ci);
     return `<div class="tv-sec"><div class="tv-sec-head"><div class="g-dt" style="margin:0">${escapeHtml(leg.leg)}</div><span class="tv-small">${leg.d}</span></div>
-      ${rec ? `<div class="g-rec"><div class="g-rec-top"><span><i class="ti ${ic(rec[0])}" aria-hidden="true"></i> ${escapeHtml(rec[1])}</span><b>${tvEur(rec[5])} pp</b></div>
-        <div class="g-rec-time">${rec[2]} → ${rec[3]}</div><div class="tv-small">${escapeHtml(rec[4])} · ${escapeHtml(rec[6])}</div>
-        <div class="tv-small">${escapeHtml(rec[7])}${rec[8] ? ' · ' + escapeHtml(rec[8]) : ''}</div><span class="g-badge">Sugerido</span></div>` : ''}
-      ${others.length ? `<details class="g-more"><summary>Outras ${others.length} opções</summary>${others.map(o => `<div class="g-opt">
-        <div><i class="ti ${ic(o[0])}" aria-hidden="true"></i> <b>${o[2]} → ${o[3]}</b> · ${escapeHtml(o[1])}<div class="tv-small">${escapeHtml(o[4])}${o[8] ? ' · ' + escapeHtml(o[8]) : ''}</div></div>
+      <div class="g-rec"><div class="g-rec-top"><span><i class="ti ${ic(ch[0])}" aria-hidden="true"></i> ${escapeHtml(ch[1])}</span><b>${tvEur(ch[5])} pp</b></div>
+        <div class="g-rec-time">${ch[2]} → ${ch[3]}</div><div class="tv-small">${escapeHtml(ch[4])} · ${escapeHtml(ch[6])}</div>
+        <div class="tv-small">${escapeHtml(ch[7])}${ch[8] ? ' · ' + escapeHtml(ch[8]) : ''}</div>
+        <span class="g-badge">${guia.tras && guia.tras[i] != null ? 'Escolhido' : 'Sugerido'}</span></div>
+      ${!isRec && recIdx >= 0 && ed ? `<button class="g-link" data-act="g-tras" data-leg="${i}" data-o="${recIdx}">Voltar para a sugestão (${leg.o[recIdx][2]})</button>` : ''}
+      ${others.length ? `<details class="g-more"><summary>Outras ${others.length} opções${ed ? ' · toque para escolher' : ''}</summary>${others.map(([o, j]) => `<div class="g-opt ${ed ? 'g-opt-pick' : ''}" ${ed ? `data-act="g-tras" data-leg="${i}" data-o="${j}" role="button" tabindex="0"` : ''}>
+        <div><i class="ti ${ic(o[0])}" aria-hidden="true"></i> <b>${o[2]} → ${o[3]}</b> · ${escapeHtml(o[1])}${o[9] === 'rec' ? ' <span class="g-opt-tag">sugerido</span>' : ''}<div class="tv-small">${escapeHtml(o[4])}${o[8] ? ' · ' + escapeHtml(o[8]) : ''}</div></div>
         <b>${tvEur(o[5])}</b></div>`).join('')}</details>` : ''}
     </div>`;
-  }).join('') + `<div class="tv-small" style="margin-top:8px">Preços por pessoa, da pesquisa feita em dez/2026. Conferir antes de comprar.</div>`;
+  }).join('') + `<div class="tv-small" style="margin-top:8px">Preços por pessoa, da pesquisa feita em dez/2026. Conferir antes de comprar. A opção escolhida atualiza o dia a dia e os gastos previstos.</div>`;
 }
-
 
 // ---------- Recomendação (mesma lógica da página "Viagem Espanha") ----------
 // Compara cada hospedagem por preço da noite (R$) e distância até o centro.
@@ -2889,11 +2944,7 @@ function guiaRec(){
 // Cada item previsto tem "Lançar": cria o gasto com o mesmo nome; quando existe um
 // gasto com esse nome na categoria, o item aparece como lançado.
 const GUIA_BUDGET_CATS = [
-  {cat:'transporte', est:476, items:[
-    {n:'Ônibus FlixBus Lisboa → Sevilha', v:109.38, d:'2027-01-02'},
-    {n:'Trem Ouigo Sevilha → Madrid', v:38, d:'2027-01-05'},
-    {n:'Trem Madrid → Barcelona', v:49.58, d:'2027-01-09'},
-    {n:'Voo Ryanair Barcelona → Lisboa', v:109.08, d:'2027-01-16'},
+  {cat:'transporte', est:476, legs:true, items:[
     {n:'Transporte local (metrô, táxi, aeroporto, Toledo)', v:169.96, open:true},
   ]},
   {cat:'hospedagem', est:1257, items:[
@@ -2913,14 +2964,24 @@ const GUIA_BUDGET_CATS = [
     {n:'Reserva para imprevistos (10%)', v:416, open:true},
   ]},
 ];
+// Trechos entre cidades: nome fixo por trecho (para reconhecer o gasto lançado) e valor da opção escolhida.
+function guiaBudgetCats(){
+  return GUIA_BUDGET_CATS.map(b => {
+    if(!b.legs) return b;
+    const legs = GUIA_DATA.TR.map((l, i) => { const o = guiaLeg(i); const dd = l.d.split(' ')[1].split('/');
+      return {n:`Traslado ${l.leg}`, v: Math.round(o[5]*2*100)/100, d:`2027-${dd[1]}-${dd[0]}`, info:`${o[1]} · ${o[2]} → ${o[3]}`}; });
+    return {...b, est: Math.round(guiaTransportEst()*100)/100, items:[...legs, ...b.items]};
+  });
+}
 function guiaBudget(t){
   const exps = t.expenses || [];
+  const CATS = guiaBudgetCats();
   const byCat = c => exps.filter(e => e.cat === c).reduce((a,e) => a + (Number(e.value)||0), 0);
-  const totEst = GUIA_BUDGET_CATS.reduce((a,c) => a + c.est, 0);
+  const totEst = CATS.reduce((a,c) => a + c.est, 0);
   const totSp = exps.reduce((a,e) => a + (Number(e.value)||0), 0);
   let html = `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:8px">Por categoria · previsto x gasto</div>
     <div class="g-btot"><div><span>Previsto</span><b>${tvEur(totEst)}</b></div><div><span>Gasto</span><b>${tvEur(totSp)}</b></div><div><span>${totSp > totEst ? 'Passou' : 'Falta'}</span><b class="${totSp > totEst ? 'g-red' : ''}">${tvEur(Math.abs(totEst - totSp))}</b></div></div>`;
-  GUIA_BUDGET_CATS.forEach(b => {
+  CATS.forEach(b => {
     const c = TV_CATS[b.cat] || TV_CATS.outros;
     const sp = byCat(b.cat);
     if(!b.est && !sp) return;
@@ -2935,7 +2996,7 @@ function guiaBudget(t){
       ${b.items.map(it => {
         const done = exps.filter(e => e.cat === b.cat && e.desc === it.n);
         const dv = done.reduce((a,e) => a + (Number(e.value)||0), 0);
-        return `<div class="g-brow"><div><div>${escapeHtml(it.n)}</div><div class="tv-small">Previsto ${tvEur(it.v)}${done.length ? ` · <span class="g-ok">gasto ${tvEur(dv)}</span>` : ''}</div></div>
+        return `<div class="g-brow"><div><div>${escapeHtml(it.n)}</div><div class="tv-small">${it.info ? escapeHtml(it.info) + ' · ' : ''}Previsto ${tvEur(it.v)}${done.length ? ` · <span class="g-ok">gasto ${tvEur(dv)}</span>` : ''}</div></div>
           ${tripsLoaded && (!done.length || it.open) ? `<button class="tv-mini" data-act="g-blanc" data-cat="${b.cat}" data-n="${escapeHtml(it.n)}" data-v="${it.open ? '' : it.v}" data-d="${it.d || ''}">Lançar</button>` : (done.length ? '<span class="g-ok">✓ lançado</span>' : '')}</div>`;
       }).join('')}
       ${!b.items.length ? '<div class="tv-small" style="padding:6px 0">Sem valor previsto. Os gastos lançados aqui entram no total.</div>' : ''}
@@ -3050,6 +3111,14 @@ function guiaAction(act, el, t){
   if(act === 'g-open'){ guiaOpen(el.dataset.k); return true; }
   if(act === 'g-stay'){ guiaOpenStay(el.dataset.v); return true; }
   if(act === 'g-exp'){ if(tripsLoaded) openExpenseSheet(null, {date:el.dataset.v}); return true; }
+  if(act === 'g-tras'){
+    if(!guiaCanEdit()) return true;
+    const i = +el.dataset.leg, j = +el.dataset.o;
+    const recIdx = GUIA_DATA.TR[i].o.findIndex(o => o[9] === 'rec');
+    guia.tras = guia.tras || {};
+    if(j === recIdx) delete guia.tras[i]; else guia.tras[i] = j;
+    guiaPersist(); renderTripsView(); return true;
+  }
   if(act === 'g-blanc'){ if(tripsLoaded) openExpenseSheet(null, {desc:el.dataset.n, cat:el.dataset.cat, value: el.dataset.v ? Number(el.dataset.v) : null, date: el.dataset.d || null}); return true; }
   if(!guiaCanEdit()) return act.startsWith('g-');
   if(act === 'g-done'){ const k = el.dataset.k; if(guia.done[k]) delete guia.done[k]; else guia.done[k] = true; guiaPersist(); renderTripsView(); return true; }
