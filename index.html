@@ -653,8 +653,9 @@
   .g-tile:focus-visible{outline:3px solid #fff;outline-offset:-3px;}
   .g-pick{background:var(--sun);color:#141a2e;border-radius:12px;padding:10px 14px;margin-top:8px;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;font-size:12.5px;}
   .g-pick b{font:700 16px Outfit,sans-serif;}
-  .g-days{display:flex;gap:6px;margin-top:12px;}
-  .g-day{flex:1;min-width:0;text-align:center;border-radius:12px;padding:8px 2px;background:var(--paper-raised);border:1px solid var(--blue-line);font-family:Inter,sans-serif;font-size:11px;color:var(--ink-soft);cursor:pointer;}
+  /* Barcelona tem 8 dias: a faixa rola para o lado quando não cabe */
+  .g-days{display:flex;gap:6px;margin-top:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px;}
+  .g-day{flex:1 0 62px;min-width:62px;text-align:center;border-radius:12px;padding:8px 2px;background:var(--paper-raised);border:1px solid var(--blue-line);font-family:Inter,sans-serif;font-size:11px;color:var(--ink-soft);cursor:pointer;}
   .g-day b{display:block;font:700 19px Outfit,sans-serif;color:var(--ink);}
   .g-day i{display:block;font-style:normal;font-size:10px;margin-top:1px;}
   .g-day em{display:block;font-style:normal;font-size:10px;color:var(--ok,#1b7f4b);font-weight:600;}
@@ -664,6 +665,7 @@
   .g-dt{font:700 18px/1.2 Outfit,sans-serif;margin:0 0 2px;}
   .g-lb{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);font-weight:500;margin:12px 0 6px;}
   .g-it{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--blue-line);border-radius:12px;padding:7px;margin-bottom:6px;cursor:pointer;}
+  .g-opt-tag{font-size:10px;font-weight:600;color:var(--ink-soft);background:var(--blue-tint);border-radius:99px;padding:1px 7px;vertical-align:middle;}
   .g-it.done .g-it-name{text-decoration:line-through;color:var(--ink-soft);}
   .g-it-main{flex:1;min-width:0;}
   .g-it-name{font-weight:600;font-size:13.5px;line-height:1.3;}
@@ -2451,25 +2453,31 @@ function initTripsHandlers(){
 // - Marcações, diário, itens extras e avaliações ficam numa chave própria
 //   (app_data 'guia_espanha'), para não mudar o formato das viagens já salvas.
 // - Gastos usam o controle de gastos que o D-L já tem (t.expenses), com a data do dia.
-// - Madrid e Barcelona por enquanto mostram o roteiro resumido; o dia a dia completo
-//   entra depois que o casal aprovar o formato de Sevilha (combinado na conversa).
+// - Sevilha foi feita primeiro para o casal aprovar o formato; Madrid e Barcelona
+//   entraram no mesmo formato depois (13/12/2026).
+// - Hospedagem de cada cidade = a recomendada no guia (Minicasa, Barrio de las Letras,
+//   Lluís). Noites sem hospedagem definida aparecem como "A definir".
 // =====================================================================
 const GUIA_IMG = 'guia/img/';
-const GUIA_DATA = {"tour": [["Real Alcázar", 15.5, 1, "03/01", "Comprar online com hora marcada. Fechado 01 e 06/01.", "t-alcazar"], ["Catedral + Giralda", 13, 1, "03/01", "Valor estimado.", "t-catedral"], ["Show de flamenco", 30, 1, "03/01", "€25–45 conforme a casa; Triana tem as tradicionais.", "t-flamenco"], ["Setas de Sevilla (mirante)", 15, 1, "04/01", "Melhor no pôr do sol. Valor estimado.", "t-setas"], ["Plaza de España + María Luisa", 0, 1, "04/01", "Gratuito.", "t-plaza"], ["Triana + Mercado de Triana", 0, 1, "04/01", "Gratuito.", "t-triana"]], "food": [["El Rinconcillo", "Espinacas con garbanzos, jamón", 25, "Dia a dia", "Não", "O bar mais antigo de Sevilha, desde 1670.", "r-rinconcillo"], ["Bodega Santa Cruz \"Las Columnas\"", "Montaditos no balcão, em pé", 15, "Dia a dia", "Não", "", "r-santacruz"], ["Casa Morales", "Tapas clássicas entre tonéis", 20, "Dia a dia", "Não", "", "r-morales"], ["Blanca Paloma (Triana)", "Pavías de bacalao", 25, "Dia a dia", "Não", "", "r-blanca"], ["Espacio Eslava", "Costelinha ao mel premiada", 30, "Dia a dia", "Chegar cedo", "", "r-eslava"]], "stay": [{"id": "minicasa", "f": 8, "pr": 1079, "pn": "3 noites · cancelamento grátis até 01/01 · a última foto é o mapa", "n": "Minicasa a 4 estações de metrô", "v": ["Recomendado", "rec"], "t": "Casa inteira", "w": "San Juan de Aznalfarache, perto do rio e de Los Remedios", "r": "4,71", "rv": 79, "min": 25, "how": "metrô", "url": "https://www.airbnb.com.br/rooms/1239648002394970347?adults=2&check_in=2027-01-02&check_out=2027-01-05", "p": ["Casa só de vocês, com pátio", "Anfitriã Superhost", "Cozinha e lavadora"], "c": ["Fora de Sevilha: metrô ou táxi à noite", "Parquinho em frente", "Cama elevada com degraus"]}], "info": {"Real Alcázar": {"h": "Nasceu como fortaleza muçulmana no século X e foi sendo ampliado por reis cristãos. A joia é o Palácio de Pedro I, do século XIV, feito por artesãos mudéjares no estilo da Alhambra.", "c": ["É o palácio real em uso mais antigo da Europa: a família real ainda se hospeda no andar de cima.", "Foi o cenário de Dorne em Game of Thrones.", "Embaixo dos jardins ficam os Banhos de Doña María de Padilla, uma cisterna que parece um túnel de espelho d’água."]}, "Catedral + Giralda": {"h": "Começou a ser construída em 1401 sobre a grande mesquita almóada da cidade. A Giralda era o minarete, do século XII, e ganhou o campanário renascentista no século XVI.", "c": ["É a maior catedral gótica do mundo.", "O túmulo de Cristóvão Colombo é carregado por quatro reis que representam os antigos reinos da Espanha.", "A Giralda tem rampas, não escadas, para que se pudesse subir a cavalo.", "O Pátio dos Laranjos é o antigo pátio de abluções da mesquita."], "ta": ["4,6", ""], "u": "https://www.tripadvisor.com/--d195119.html"}, "Show de flamenco": {"h": "O flamenco nasceu na Andaluzia da mistura de culturas cigana, árabe, judaica e andaluza. Em 2010 virou patrimônio imaterial da UNESCO.", "c": ["Triana é considerada um dos berços do flamenco.", "O \"duende\" é o momento de emoção máxima do artista.", "As palmas e os gritos de incentivo (\"jaleo\") fazem parte da música."]}, "Setas de Sevilla (mirante)": {"h": "Projeto do arquiteto alemão Jürgen Mayer, inaugurado em 2011 na Plaza de la Encarnación. Na obra apareceram ruínas romanas, que hoje ficam expostas no subsolo (Antiquarium).", "c": ["É a maior estrutura de madeira do mundo.", "Os sevilhanos chamam de \"Las Setas\" (os cogumelos).", "À noite, o mirante tem show de luzes."], "ta": ["4,0", ""], "u": "https://www.tripadvisor.com/--d1015407.html"}, "Plaza de España + María Luisa": {"h": "Construída para a Exposição Ibero-Americana de 1929, com projeto de Aníbal González. O semicírculo \"abraça\" o rio, simbolizando a Espanha abraçando a América.", "c": ["Os 48 bancos de azulejo representam as províncias espanholas.", "As quatro pontes do canal simbolizam os antigos reinos da Espanha.", "Foi locação de Star Wars: Episódio II e de Lawrence da Arábia."]}, "Triana + Mercado de Triana": {"h": "Bairro histórico de marinheiros, ceramistas e ciganos, do outro lado do Guadalquivir. O mercado fica sobre as ruínas do Castelo de San Jorge, antiga sede da Inquisição.", "c": ["Diz a tradição que Rodrigo de Triana, marinheiro de Colombo, foi o primeiro a avistar a América.", "A Ponte de Triana, de 1852, é a ponte de ferro mais antiga da Espanha ainda em uso.", "Muitos azulejos de Sevilha saíram das olarias de Triana."]}, "El Rinconcillo": {"h": "Aberto em 1670, é o bar mais antigo de Sevilha. Desde 1858 pertence à mesma família, os De Rueda.", "c": ["A conta ainda é anotada a giz no balcão de madeira.", "O prato mais famoso é espinacas con garbanzos.", "O teto de vigas e os presuntos pendurados são praticamente os mesmos de séculos atrás."], "ta": ["4,0", "4.853"]}, "Bodega Santa Cruz \"Las Columnas\"": {"h": "Taberna na esquina da Calle Mateos Gago, na saída do bairro Santa Cruz. Ninguém a chama pelo nome oficial: é \"Las Columnas\", pelas colunas de pedra da fachada.", "c": ["Come-se em pé, na rua, com vista para a Giralda.", "A conta também é marcada a giz no balcão.", "É frequentada tanto por moradores quanto por turistas."]}, "Casa Morales": {"h": "Fundada em 1850 e ainda tocada pela mesma família, ao lado da Catedral.", "c": ["As tapas do dia ficam escritas a giz nos enormes tonéis de barro (tinajas).", "O salão do fundo parece uma adega do século XIX."]}, "Blanca Paloma (Triana)": {"h": "Clássico da Calle San Jacinto, em Triana, há mais de 30 anos. É mais frequentado por moradores do bairro do que por turistas.", "c": ["As pavías de bacalao (tiras de bacalhau empanadas) são a especialidade.", "Os garçons \"das antigas\" fazem parte da experiência."]}, "Espacio Eslava": {"h": "Restaurante de tapas criativas no bairro de San Lorenzo, uma referência da cozinha sevilhana moderna há mais de 30 anos.", "c": ["A costela ao mel é premiada e virou o símbolo da casa.", "Outra tapa famosa é o \"cigarro para Bécquer\", homenagem ao poeta sevilhano.", "Não costuma aceitar reserva no bar: chegue cedo."]}}, "TR": [{"leg": "Lisboa → Sevilha", "d": "sáb 02/01", "o": [["Ônibus", "FlixBus", "06:30", "15:25", "7h55 · 1 conexão", 41.18, "Sete Rios → Plaza de Armas", "Mala inclusa (conferir)", ""], ["Ônibus", "FlixBus", "07:20", "15:25", "7h05 · direto", 68.69, "Oriente → Plaza de Armas", "Mala inclusa (conferir)", ""], ["Ônibus", "FlixBus", "11:10", "19:15", "7h05 · direto", 54.69, "Oriente → Plaza de Armas", "Mala inclusa (conferir)", "Chega a tempo do jantar", "rec"], ["Ônibus", "FlixBus", "12:30", "20:25", "6h55 · 1 conexão", 34.18, "Sete Rios → Plaza de Armas", "Mala inclusa (conferir)", ""], ["Ônibus", "FlixBus", "15:30", "23:50", "7h20 · 1 conexão", 32.68, "Sete Rios → Plaza de Armas", "Mala inclusa (conferir)", "Mais barato. Só 2 lugares neste preço"], ["Ônibus", "FlixBus", "15:45", "23:50", "7h05 · direto", 38.69, "Oriente → Plaza de Armas", "Mala inclusa (conferir)", "Melhor custo-benefício de ônibus"], ["Ônibus", "FlixBus", "22:25", "05:45", "6h20 · direto", 41.19, "Oriente → Plaza de Armas", "Mala inclusa (conferir)", "Noturno: chega dom 03/01 às 05:45"], ["Avião", "Ryanair FR3628 (Basic)", "21:10", "23:15", "1h05 · direto", 41.99, "Aeroporto LIS → SVQ", "Só bolsa pequena", "+ táxi do aeroporto; restavam 5 lugares"], ["Avião", "Ryanair FR3628 (Regular)", "21:10", "23:15", "1h05 · direto", 72.48, "Aeroporto LIS → SVQ", "Mala de 10 kg inclusa", "Sábado livre em Lisboa; + táxi do aeroporto"], ["Avião", "TAP Express (dom 03/01)", "07:15", "09:15", "1h · direto", 109.07, "Aeroporto LIS → SVQ", "Conferir tarifa", "Tela mostra € 218,14, parece total para 2: confirmar"], ["Avião", "TAP Express (dom 03/01)", "13:20", "15:20", "1h · direto", 322.07, "Aeroporto LIS → SVQ", "Conferir tarifa", "Tela mostra € 644,14 para 2: confirmar"]]}, {"leg": "Sevilha → Madrid", "d": "ter 05/01", "o": [["Trem", "Ouigo (tarifa mais barata)", "07:13", "09:52", "2h39 · direto", 19, "Santa Justa → Atocha", "Bolsa + mala de cabine", "Mais barato (Trainline: € 38 para 2)", "rec"], ["Trem", "Iryo 06087", "08:11", "10:49", "2h38 · direto", 24, "Santa Justa → Puerta de Atocha", "Bolsa + mala de cabine", "Omio: € 48 para 2"]]}, {"leg": "Madrid → Barcelona", "d": "sáb 09/01", "o": [["Trem", "Ouigo 06461 (Essencial)", "06:40", "09:45", "3h05 · direto", 29, "Atocha → Sants", "Bolsa + mala de cabine", "Trainline: € 58 para 2"], ["Trem", "Trem 06271", "07:52", "10:54", "3h02 · direto", 31.54, "Atocha → Sants", "Conferir", "Um dos mais rápidos"], ["Trem", "Trem 06013", "09:59", "13:24", "3h25 · direto", 24.79, "Atocha → Sants", "Conferir", "Mais barato do dia, sem madrugar", "rec"], ["Trem", "Trem 06501", "10:32", "13:50", "3h18 · direto", 29, "Atocha → Sants", "Conferir", ""], ["Trem", "Trem 06023", "14:42", "18:11", "3h29 · direto", 27.5, "Atocha → Sants", "Conferir", ""], ["Trem", "Trem 06561", "16:32", "19:34", "3h02 · direto", 30.5, "Atocha → Sants", "Conferir", "Um dos mais rápidos"], ["Trem", "Trem 06017", "19:29", "22:51", "3h22 · direto", 26, "Atocha → Sants", "Conferir", "Mais barato à noite"]]}, {"leg": "Barcelona → Lisboa", "d": "sáb 16/01", "o": [["Avião", "TAP Air Portugal", "12:35", "13:35", "2h · direto", 83.6, "El Prat → LIS", "Conferir tarifa", "Tela mostra € 167,20, parece total para 2"], ["Avião", "Ryanair FR3078 (Basic)", "20:30", "21:35", "2h05 · direto", 31.05, "El Prat → LIS", "Só bolsa pequena", ""], ["Avião", "Ryanair FR3078 (Regular)", "20:30", "21:35", "2h05 · direto", 54.54, "El Prat → LIS", "Mala de 10 kg inclusa", "Aproveita o sábado inteiro em Barcelona", "rec"]]}], "DAYS": [["02/01", "sáb", "sev", "Lisboa → Sevilha", "Ônibus FlixBus 11:10 (chega 19:15). Check-in e jantar de tapas no El Rinconcillo."], ["03/01", "dom", "sev", "Sevilha", "Real Alcázar cedo + Catedral e Giralda. Tarde em Santa Cruz. Flamenco à noite."], ["04/01", "seg", "sev", "Sevilha", "Plaza de España e Parque de María Luisa. Triana e mercado. Pôr do sol nas Setas."], ["05/01", "ter", "mad", "Sevilha → Madrid", "Trem Ouigo 07:13 (~2h40). 18h: Cabalgata de Reyes, de Castellana a Cibeles."], ["06/01", "qua", "mad", "Madrid (feriado de Reis)", "Retiro, Sol, Plaza Mayor e roscón de reyes. Palácio Real fechado."], ["07/01", "qui", "mad", "Madrid", "Palácio Real + Almudena de manhã. Prado à tarde. Jantar no Botín."], ["08/01", "sex", "mad", "Bate-volta Toledo", "Trem cedo (~35 min). Catedral e judiaria. À noite: San Miguel e churros na San Ginés."], ["09/01", "sáb", "bcn", "Madrid → Barcelona", "Trem Atocha → Sants (~3h). Tarde no Bairro Gótico e El Born."], ["10/01", "dom", "bcn", "Barcelona", "Sagrada Família de manhã. Passeig de Gràcia: Casa Batlló e La Pedrera."], ["11/01", "seg", "bcn", "Barcelona", "Park Güell e Gràcia. Fim de tarde no El Xampanyet."], ["12/01", "ter", "bcn", "Barcelona", "La Boqueria e Ramblas. Arroz na Barceloneta. Montjuïc no fim da tarde."], ["13/01", "qua", "bcn", "Barcelona", "Museu do Barça ou Palau de la Música. Noite livre."], ["14/01", "qui", "bcn", "Barcelona", "Dia livre: compras nas liquidações ou bairro favorito."], ["15/01", "sex", "bcn", "Barcelona", "Bunkers del Carmel ao pôr do sol. Jantar de despedida."], ["16/01", "sáb", "bcn", "Barcelona → Lisboa", "Dia livre e voo à noite (Ryanair 20:30). Aerobus ou trem R2 até o aeroporto."]]};
+const GUIA_DATA = {"tour": [["Real Alcázar", 15.5, 1, "03/01", "Comprar online com hora marcada. Fechado 01 e 06/01.", "t-alcazar", "sev"], ["Catedral + Giralda", 13, 1, "03/01", "Valor estimado.", "t-catedral", "sev"], ["Show de flamenco", 30, 1, "03/01", "€25–45 conforme a casa; Triana tem as tradicionais.", "t-flamenco", "sev"], ["Setas de Sevilla (mirante)", 15, 1, "04/01", "Melhor no pôr do sol. Valor estimado.", "t-setas", "sev"], ["Plaza de España + María Luisa", 0, 1, "04/01", "Gratuito.", "t-plaza", "sev"], ["Triana + Mercado de Triana", 0, 1, "04/01", "Gratuito.", "t-triana", "sev"], ["Cabalgata de Reyes", 0, 1, "05/01", "Sai às 18h; arquibancadas grátis abrem às 16h.", null, "mad"], ["Retiro + Palácio de Cristal", 0, 1, "06/01", "Gratuito.", "t-retiro", "mad"], ["Plaza Mayor, Sol e La Latina", 0, 1, "06/01", "Gratuito, a pé.", "t-plazamayor", "mad"], ["Palácio Real", 14, 1, "07/01", "Fechado 06/01. Grátis seg–qui 16h–18h para residentes na UE.", "t-palacio", "mad"], ["Museo del Prado", 15, 1, "07/01", "Grátis nas 2 últimas horas do dia (com fila).", "t-prado", "mad"], ["Toledo: Catedral", 12, 1, "08/01", "Valor estimado; trem à parte.", "t-toledo", "mad"], ["Museo Reina Sofía", 12, 0, "07/01", "Opcional. Passe Prado + Reina Sofía + Thyssen: €32.", "t-reinasofia", "mad"], ["Tour do Bernabéu", 28, 0, "08/01", "Opcional; valor estimado.", "t-bernabeu", "mad"], ["Sagrada Família (com audioguia)", 26, 1, "10/01", "Só online e esgota: comprar já. Com torre e guia ~€40.", "t-sagrada", "bcn"], ["Casa Batlló", 29, 1, "10/01", "Preço dinâmico: quanto antes, mais barato.", "t-batllo", "bcn"], ["Park Güell (zona monumental)", 18, 1, "11/01", "Subiu de €10 para €18 em 2026.", "t-guell", "bcn"], ["Bairro Gótico + El Born", 0, 1, "09/01", "Ruas gratuitas.", "t-gotico", "bcn"], ["La Pedrera (Casa Milà)", 25, 0, "10/01", "Opcional se já for à Casa Batlló.", "t-pedrera", "bcn"], ["Montjuïc (teleférico)", 15, 0, "12/01", "Opcional; valor estimado.", "t-montjuic", "bcn"], ["Museu do Barça", 28, 0, "13/01", "Só museu: tour do estádio suspenso pela reforma.", "t-barca", "bcn"], ["Palau de la Música Catalana", 22, 0, "13/01", "Opcional; valor estimado.", "t-palau", "bcn"]], "food": [["El Rinconcillo", "Espinacas con garbanzos, jamón", 25, "Dia a dia", "Não", "O bar mais antigo de Sevilha, desde 1670.", "r-rinconcillo", "sev"], ["Bodega Santa Cruz \"Las Columnas\"", "Montaditos no balcão, em pé", 15, "Dia a dia", "Não", "", "r-santacruz", "sev"], ["Casa Morales", "Tapas clássicas entre tonéis", 20, "Dia a dia", "Não", "", "r-morales", "sev"], ["Blanca Paloma (Triana)", "Pavías de bacalao", 25, "Dia a dia", "Não", "", "r-blanca", "sev"], ["Espacio Eslava", "Costelinha ao mel premiada", 30, "Dia a dia", "Chegar cedo", "", "r-eslava", "sev"], ["Botín", "Cochinillo asado (leitão)", 65, "Especial", "Sim, essencial", "O restaurante mais antigo do mundo.", "r-botin", "mad"], ["Casa Lucio", "Huevos rotos", 50, "Especial", "Sim", "Opcional.", "r-lucio", "mad"], ["Mercado de San Miguel", "Várias tapas e vermute", 25, "Dia a dia", "Não", "", "r-sanmiguel", "mad"], ["Chocolatería San Ginés", "Churros com chocolate", 7, "Dia a dia", "Não", "", "r-sangines", "mad"], ["La Campana (bocadillo de calamares)", "Sanduíche de lula, ao lado da Plaza Mayor", 6, "Dia a dia", "Não", "", "r-campana", "mad"], ["Casa Labra", "Bacalhau frito", 12, "Dia a dia", "Não", "Desde 1860.", "r-labra", "mad"], ["Mercat de La Boqueria", "Tapas e frutos do mar no balcão", 25, "Dia a dia", "Não", "", "r-boqueria", "bcn"], ["Cal Pep", "Frutos do mar no balcão", 60, "Especial", "Chegar cedo", "", "r-calpep", "bcn"], ["El Xampanyet", "Cava da casa e anchovas", 25, "Dia a dia", "Não", "", "r-xampanyet", "bcn"], ["Can Solé (Barceloneta)", "Arroz / paella", 50, "Especial", "Sim", "", "r-cansole", "bcn"], ["La Cova Fumada", "Bombas e sardinhas", 18, "Dia a dia", "Não", "Só almoço.", "r-cova", "bcn"], ["Cervecería Catalana", "Montaditos e tapas", 35, "Dia a dia", "Fila", "Opcional.", "r-catalana", "bcn"]], "stay": [{"id": "minicasa", "f": 8, "pr": 1079, "pn": "3 noites · cancelamento grátis até 01/01 · a última foto é o mapa", "n": "Minicasa a 4 estações de metrô", "v": ["Recomendado", "rec"], "t": "Casa inteira", "w": "San Juan de Aznalfarache, perto do rio e de Los Remedios", "r": "4,71", "rv": 79, "min": 25, "how": "metrô", "url": "https://www.airbnb.com.br/rooms/1239648002394970347?adults=2&check_in=2027-01-02&check_out=2027-01-05", "p": ["Casa só de vocês, com pátio", "Anfitriã Superhost", "Cozinha e lavadora"], "c": ["Fora de Sevilha: metrô ou táxi à noite", "Parquinho em frente", "Cama elevada com degraus"], "city": "sev"}, {"id": "letras", "nt": 5, "f": 5, "pr": 2531, "pn": "valor de 05–10/01 (5 noites), reconferir para 4 · a última foto é o mapa", "n": "Apartamento no coração de Madri", "v": ["Recomendado", "rec"], "t": "Apartamento inteiro, 52 m²", "w": "Barrio de las Letras", "r": "4,69", "rv": 191, "min": 8, "how": "a pé", "url": "https://www.airbnb.com.br/rooms/608042923458045056?adults=2&check_in=2027-01-05&check_out=2027-01-09", "p": ["Anfitriã Superhost há 5 anos", "Localização com nota 4,9", "Elevador e aquecedores no quarto e na sala", "Silencioso (janelas para dentro)"], "c": ["Pouca luz natural", "Boiler de 80 L, água quente pode acabar", "Pede contrato e check-in por app"], "city": "mad"}, {"id": "lluis", "nt": 4, "f": 2, "pr": 2960, "pn": "cobre 10→14/01 (4 noites) · taxa turística incluída · a última foto é o mapa", "n": "Airbnb do Lluís", "v": ["Recomendado", "rec"], "t": "Apartamento inteiro, 1 quarto", "w": "Eixample, logo abaixo da Sagrada Família", "r": "4,77", "rv": 710, "min": 25, "how": "metrô", "url": "https://www.airbnb.com.br/", "p": ["Preferido dos hóspedes, 710 avaliações", "Cozinha e lavadora", "Taxa turística já incluída", "Perto da Sagrada Família e do metrô"], "c": ["Só cobre 10 a 14/01: faltam as noites de 09, 14 e 15", "Teto de 2 m e sem vista", "Cancelamento e horários: conferir no anúncio"], "city": "bcn"}], "info": {"Real Alcázar": {"h": "Nasceu como fortaleza muçulmana no século X e foi sendo ampliado por reis cristãos. A joia é o Palácio de Pedro I, do século XIV, feito por artesãos mudéjares no estilo da Alhambra.", "c": ["É o palácio real em uso mais antigo da Europa: a família real ainda se hospeda no andar de cima.", "Foi o cenário de Dorne em Game of Thrones.", "Embaixo dos jardins ficam os Banhos de Doña María de Padilla, uma cisterna que parece um túnel de espelho d’água."]}, "Catedral + Giralda": {"h": "Começou a ser construída em 1401 sobre a grande mesquita almóada da cidade. A Giralda era o minarete, do século XII, e ganhou o campanário renascentista no século XVI.", "c": ["É a maior catedral gótica do mundo.", "O túmulo de Cristóvão Colombo é carregado por quatro reis que representam os antigos reinos da Espanha.", "A Giralda tem rampas, não escadas, para que se pudesse subir a cavalo.", "O Pátio dos Laranjos é o antigo pátio de abluções da mesquita."], "ta": ["4,6", ""], "u": "https://www.tripadvisor.com/--d195119.html"}, "Show de flamenco": {"h": "O flamenco nasceu na Andaluzia da mistura de culturas cigana, árabe, judaica e andaluza. Em 2010 virou patrimônio imaterial da UNESCO.", "c": ["Triana é considerada um dos berços do flamenco.", "O \"duende\" é o momento de emoção máxima do artista.", "As palmas e os gritos de incentivo (\"jaleo\") fazem parte da música."]}, "Setas de Sevilla (mirante)": {"h": "Projeto do arquiteto alemão Jürgen Mayer, inaugurado em 2011 na Plaza de la Encarnación. Na obra apareceram ruínas romanas, que hoje ficam expostas no subsolo (Antiquarium).", "c": ["É a maior estrutura de madeira do mundo.", "Os sevilhanos chamam de \"Las Setas\" (os cogumelos).", "À noite, o mirante tem show de luzes."], "ta": ["4,0", ""], "u": "https://www.tripadvisor.com/--d1015407.html"}, "Plaza de España + María Luisa": {"h": "Construída para a Exposição Ibero-Americana de 1929, com projeto de Aníbal González. O semicírculo \"abraça\" o rio, simbolizando a Espanha abraçando a América.", "c": ["Os 48 bancos de azulejo representam as províncias espanholas.", "As quatro pontes do canal simbolizam os antigos reinos da Espanha.", "Foi locação de Star Wars: Episódio II e de Lawrence da Arábia."]}, "Triana + Mercado de Triana": {"h": "Bairro histórico de marinheiros, ceramistas e ciganos, do outro lado do Guadalquivir. O mercado fica sobre as ruínas do Castelo de San Jorge, antiga sede da Inquisição.", "c": ["Diz a tradição que Rodrigo de Triana, marinheiro de Colombo, foi o primeiro a avistar a América.", "A Ponte de Triana, de 1852, é a ponte de ferro mais antiga da Espanha ainda em uso.", "Muitos azulejos de Sevilha saíram das olarias de Triana."]}, "El Rinconcillo": {"h": "Aberto em 1670, é o bar mais antigo de Sevilha. Desde 1858 pertence à mesma família, os De Rueda.", "c": ["A conta ainda é anotada a giz no balcão de madeira.", "O prato mais famoso é espinacas con garbanzos.", "O teto de vigas e os presuntos pendurados são praticamente os mesmos de séculos atrás."], "ta": ["4,0", "4.853"]}, "Bodega Santa Cruz \"Las Columnas\"": {"h": "Taberna na esquina da Calle Mateos Gago, na saída do bairro Santa Cruz. Ninguém a chama pelo nome oficial: é \"Las Columnas\", pelas colunas de pedra da fachada.", "c": ["Come-se em pé, na rua, com vista para a Giralda.", "A conta também é marcada a giz no balcão.", "É frequentada tanto por moradores quanto por turistas."]}, "Casa Morales": {"h": "Fundada em 1850 e ainda tocada pela mesma família, ao lado da Catedral.", "c": ["As tapas do dia ficam escritas a giz nos enormes tonéis de barro (tinajas).", "O salão do fundo parece uma adega do século XIX."]}, "Blanca Paloma (Triana)": {"h": "Clássico da Calle San Jacinto, em Triana, há mais de 30 anos. É mais frequentado por moradores do bairro do que por turistas.", "c": ["As pavías de bacalao (tiras de bacalhau empanadas) são a especialidade.", "Os garçons \"das antigas\" fazem parte da experiência."]}, "Espacio Eslava": {"h": "Restaurante de tapas criativas no bairro de San Lorenzo, uma referência da cozinha sevilhana moderna há mais de 30 anos.", "c": ["A costela ao mel é premiada e virou o símbolo da casa.", "Outra tapa famosa é o \"cigarro para Bécquer\", homenagem ao poeta sevilhano.", "Não costuma aceitar reserva no bar: chegue cedo."]}, "Cabalgata de Reyes": {"h": "Na véspera do Dia de Reis, os Reis Magos desfilam pela Castellana até Cibeles. A primeira grande cabalgata de Madrid foi em 1928.", "c": ["Na Espanha, as crianças ganham os presentes no dia 6 de janeiro, não no Natal.", "No dia 6 se come o roscón de reyes: quem encontra a fava escondida paga o roscón no ano seguinte.", "Dos carros alegóricos, jogam balas para o público."]}, "Retiro + Palácio de Cristal": {"h": "Era o jardim do Palácio do Buen Retiro, do rei Felipe IV, no século XVII. Virou parque público em 1868. O Palácio de Cristal foi erguido em 1887 para uma exposição sobre as Filipinas.", "c": ["Tem a estátua do Anjo Caído, uma das raras do mundo dedicadas ao diabo.", "No lago grande dá para alugar barquinho a remo.", "O Palácio de Cristal recebe exposições de arte gratuitas."]}, "Plaza Mayor, Sol e La Latina": {"h": "A Plaza Mayor ficou pronta em 1619 e já foi palco de touradas, festas reais e execuções. A Puerta del Sol é o centro simbólico da Espanha.", "c": ["Na Puerta del Sol há uma placa do \"Km 0\", de onde se medem as estradas espanholas.", "A estátua do Urso e o Medronheiro é o símbolo de Madrid.", "No réveillon, o país inteiro come 12 uvas ao som do relógio da Puerta del Sol."]}, "Palácio Real": {"h": "Construído entre 1738 e 1764 no lugar do antigo Alcázar, destruído por um incêndio em 1734.", "c": ["É o maior palácio real da Europa Ocidental, com mais de 3.000 salas.", "A família real não mora lá: vive no Palácio da Zarzuela.", "Tem um conjunto de instrumentos Stradivarius decorados, único no mundo."]}, "Museo del Prado": {"h": "Aberto em 1819 para mostrar as coleções dos reis espanhóis. É um dos maiores museus de pintura do mundo.", "c": ["Abriga As Meninas, de Velázquez.", "Tem as \"Pinturas Negras\" de Goya, que ele pintou nas paredes da própria casa.", "O Jardim das Delícias, de Bosch, está lá."]}, "Toledo: Catedral": {"h": "Toledo foi capital dos visigodos e sede da corte espanhola até 1561. É a \"cidade das três culturas\", onde conviveram cristãos, judeus e muçulmanos. A catedral foi erguida entre 1226 e 1493.", "c": ["O pintor El Greco viveu e trabalhou em Toledo.", "A cidade é famosa pelo aço das espadas e pelo marzipã.", "Todo o centro histórico é patrimônio da UNESCO."]}, "Museo Reina Sofía": {"h": "Funciona num antigo hospital do século XVIII e reúne a arte espanhola do século XX.", "c": ["Abriga o Guernica, que Picasso pintou em 1937 após o bombardeio da cidade basca.", "Picasso exigiu que o quadro só fosse para a Espanha depois da volta da democracia: chegou em 1981.", "Tem obras de Dalí e Miró."]}, "Tour do Bernabéu": {"h": "Estádio do Real Madrid, inaugurado em 1947. Passou por uma reforma completa que terminou em 2024.", "c": ["Agora tem teto retrátil e um gramado que se recolhe para baixo do estádio.", "O museu mostra as dezenas de taças da Champions do clube."]}, "Botín": {"h": "Aberto em 1725, é reconhecido pelo Guinness como o restaurante mais antigo do mundo em funcionamento.", "c": ["O forno a lenha é aceso há quase 300 anos.", "Hemingway citou o Botín no final de \"O Sol Também se Levanta\".", "Conta a lenda que Goya trabalhou lá lavando pratos quando jovem."]}, "Casa Lucio": {"h": "Aberto em 1974 por Lucio Blázquez na Cava Baja, rua de tabernas de La Latina.", "c": ["Os huevos rotos (ovos fritos sobre batatas) ficaram famosos no mundo inteiro.", "É frequentado por reis, políticos e celebridades."]}, "Mercado de San Miguel": {"h": "Mercado de estrutura de ferro de 1916, ao lado da Plaza Mayor. Foi reformado e reaberto em 2009 como mercado gastronômico.", "c": ["É um bom lugar para provar um pouco de tudo: ostras, presunto, vermute.", "Fica lotado no fim de tarde: vá cedo."]}, "Chocolatería San Ginés": {"h": "Aberta em 1894 no Pasadizo de San Ginés, ao lado da Puerta del Sol.", "c": ["Era o ponto final das noites de Madrid: abria até de madrugada.", "Aparece na obra \"Luces de Bohemia\", de Valle-Inclán (há uma placa na entrada)."]}, "La Campana (bocadillo de calamares)": {"h": "Bar ao lado da Plaza Mayor, um dos mais famosos pelo bocadillo de calamares.", "c": ["Madrid não tem mar, mas o sanduíche de lula frita virou símbolo da cidade.", "É barato e rápido: perfeito para um lanche entre passeios."]}, "Casa Labra": {"h": "Taberna aberta em 1860, perto da Puerta del Sol.", "c": ["Em 1879, foi ali que se fundou o PSOE, partido político espanhol.", "A tajada de bacalao (bacalhau empanado) é a especialidade há mais de um século."]}, "Sagrada Família (com audioguia)": {"h": "A obra começou em 1882, e Gaudí assumiu o projeto no ano seguinte. Dedicou mais de 40 anos a ela e morreu em 1926, atropelado por um bonde.", "c": ["Gaudí está enterrado na cripta da basílica.", "Ele dizia: \"meu cliente não tem pressa\", referindo-se a Deus.", "Por dentro, as colunas imitam árvores, e os vitrais mudam de cor ao longo do dia."]}, "Casa Batlló": {"h": "Prédio reformado por Gaudí entre 1904 e 1906 para a família Batlló, no Passeig de Gràcia.", "c": ["É apelidada de \"Casa dos Ossos\" por causa das varandas.", "O telhado representa o dragão vencido por São Jorge, padroeiro da Catalunha."]}, "Park Güell (zona monumental)": {"h": "Foi pensado entre 1900 e 1914 como um condomínio de luxo pelo empresário Eusebi Güell. Só duas casas foram vendidas, e em 1926 virou parque público.", "c": ["Gaudí morou numa das casas, hoje a Casa-Museu Gaudí.", "A salamandra de mosaico (\"El Drac\") é o símbolo do parque.", "O banco ondulado é um dos mais longos do mundo."]}, "Bairro Gótico + El Born": {"h": "É o coração da antiga Barcino romana, com trechos da muralha ainda à vista. O El Born, ao lado, cresceu em torno da igreja de Santa Maria del Mar.", "c": ["A famosa Ponte do Bispo parece medieval, mas é de 1928.", "Santa Maria del Mar inspirou o romance \"A Catedral do Mar\"."]}, "La Pedrera (Casa Milà)": {"h": "Último edifício civil de Gaudí, construído entre 1906 e 1912.", "c": ["O apelido \"La Pedrera\" (a pedreira) foi uma piada sobre a fachada de pedra ondulada.", "O prédio não tem paredes de sustentação internas.", "No terraço, as chaminés parecem guerreiros com capacete."]}, "Montjuïc (teleférico)": {"h": "Morro à beira-mar com um castelo do século XVII. Recebeu a Exposição de 1929 e os Jogos Olímpicos de 1992.", "c": ["A Fonte Mágica tem shows de luz e água.", "O teleférico tem vista do porto e de toda a cidade."]}, "Museu do Barça": {"h": "O FC Barcelona foi fundado em 1899 pelo suíço Joan Gamper.", "c": ["O lema do clube é \"Més que un club\" (mais que um clube).", "O museu é um dos mais visitados da Catalunha."]}, "Palau de la Música Catalana": {"h": "Construído entre 1905 e 1908 por Lluís Domènech i Montaner para o coral Orfeó Català. É patrimônio da UNESCO desde 1997.", "c": ["A claraboia de vitral do teto parece um sol invertido.", "É uma das únicas salas de concerto da Europa iluminadas por luz natural."]}, "Mercat de La Boqueria": {"h": "Começou como feira ao ar livre na Idade Média, nas Ramblas. A estrutura de ferro atual é do início do século XX.", "c": ["Os balcões de dentro servem tapas e frutos do mar feitos na hora.", "As bancas da entrada são mais turísticas; as do fundo, mais autênticas."]}, "Cal Pep": {"h": "Balcão comandado pelo chef Pep Manubens no El Born, famoso pelos frutos do mar.", "c": ["Não tem cardápio fixo: o garçom sugere o que está bom no dia.", "Forma fila antes de abrir."]}, "El Xampanyet": {"h": "Bar aberto em 1929 pela família Esteve, na Carrer de Montcada, perto do Museu Picasso.", "c": ["O nome vem do cava da casa, servido em taças baixinhas.", "As paredes de azulejo azul são as originais."]}, "Can Solé (Barceloneta)": {"h": "Restaurante aberto em 1903 no antigo bairro de pescadores da Barceloneta.", "c": ["É uma referência em arroz e paella na cidade.", "As paredes têm fotos de famosos que comeram lá."]}, "La Cova Fumada": {"h": "Bar familiar da Barceloneta, sem placa na porta.", "c": ["Ali nasceu a \"bomba\", bolinho de batata recheado com carne e servido com molho picante.", "Abre só para almoço e lota rápido."]}, "Cervecería Catalana": {"h": "Bar de tapas no Eixample, perto do Passeig de Gràcia.", "c": ["Não aceita reserva no balcão e está sempre cheio.", "É conhecido pelos montaditos variados."]}}, "TR": [{"leg": "Lisboa → Sevilha", "d": "sáb 02/01", "o": [["Ônibus", "FlixBus", "06:30", "15:25", "7h55 · 1 conexão", 41.18, "Sete Rios → Plaza de Armas", "Mala inclusa (conferir)", ""], ["Ônibus", "FlixBus", "07:20", "15:25", "7h05 · direto", 68.69, "Oriente → Plaza de Armas", "Mala inclusa (conferir)", ""], ["Ônibus", "FlixBus", "11:10", "19:15", "7h05 · direto", 54.69, "Oriente → Plaza de Armas", "Mala inclusa (conferir)", "Chega a tempo do jantar", "rec"], ["Ônibus", "FlixBus", "12:30", "20:25", "6h55 · 1 conexão", 34.18, "Sete Rios → Plaza de Armas", "Mala inclusa (conferir)", ""], ["Ônibus", "FlixBus", "15:30", "23:50", "7h20 · 1 conexão", 32.68, "Sete Rios → Plaza de Armas", "Mala inclusa (conferir)", "Mais barato. Só 2 lugares neste preço"], ["Ônibus", "FlixBus", "15:45", "23:50", "7h05 · direto", 38.69, "Oriente → Plaza de Armas", "Mala inclusa (conferir)", "Melhor custo-benefício de ônibus"], ["Ônibus", "FlixBus", "22:25", "05:45", "6h20 · direto", 41.19, "Oriente → Plaza de Armas", "Mala inclusa (conferir)", "Noturno: chega dom 03/01 às 05:45"], ["Avião", "Ryanair FR3628 (Basic)", "21:10", "23:15", "1h05 · direto", 41.99, "Aeroporto LIS → SVQ", "Só bolsa pequena", "+ táxi do aeroporto; restavam 5 lugares"], ["Avião", "Ryanair FR3628 (Regular)", "21:10", "23:15", "1h05 · direto", 72.48, "Aeroporto LIS → SVQ", "Mala de 10 kg inclusa", "Sábado livre em Lisboa; + táxi do aeroporto"], ["Avião", "TAP Express (dom 03/01)", "07:15", "09:15", "1h · direto", 109.07, "Aeroporto LIS → SVQ", "Conferir tarifa", "Tela mostra € 218,14, parece total para 2: confirmar"], ["Avião", "TAP Express (dom 03/01)", "13:20", "15:20", "1h · direto", 322.07, "Aeroporto LIS → SVQ", "Conferir tarifa", "Tela mostra € 644,14 para 2: confirmar"]]}, {"leg": "Sevilha → Madrid", "d": "ter 05/01", "o": [["Trem", "Ouigo (tarifa mais barata)", "07:13", "09:52", "2h39 · direto", 19, "Santa Justa → Atocha", "Bolsa + mala de cabine", "Mais barato (Trainline: € 38 para 2)", "rec"], ["Trem", "Iryo 06087", "08:11", "10:49", "2h38 · direto", 24, "Santa Justa → Puerta de Atocha", "Bolsa + mala de cabine", "Omio: € 48 para 2"]]}, {"leg": "Madrid → Barcelona", "d": "sáb 09/01", "o": [["Trem", "Ouigo 06461 (Essencial)", "06:40", "09:45", "3h05 · direto", 29, "Atocha → Sants", "Bolsa + mala de cabine", "Trainline: € 58 para 2"], ["Trem", "Trem 06271", "07:52", "10:54", "3h02 · direto", 31.54, "Atocha → Sants", "Conferir", "Um dos mais rápidos"], ["Trem", "Trem 06013", "09:59", "13:24", "3h25 · direto", 24.79, "Atocha → Sants", "Conferir", "Mais barato do dia, sem madrugar", "rec"], ["Trem", "Trem 06501", "10:32", "13:50", "3h18 · direto", 29, "Atocha → Sants", "Conferir", ""], ["Trem", "Trem 06023", "14:42", "18:11", "3h29 · direto", 27.5, "Atocha → Sants", "Conferir", ""], ["Trem", "Trem 06561", "16:32", "19:34", "3h02 · direto", 30.5, "Atocha → Sants", "Conferir", "Um dos mais rápidos"], ["Trem", "Trem 06017", "19:29", "22:51", "3h22 · direto", 26, "Atocha → Sants", "Conferir", "Mais barato à noite"]]}, {"leg": "Barcelona → Lisboa", "d": "sáb 16/01", "o": [["Avião", "TAP Air Portugal", "12:35", "13:35", "2h · direto", 83.6, "El Prat → LIS", "Conferir tarifa", "Tela mostra € 167,20, parece total para 2"], ["Avião", "Ryanair FR3078 (Basic)", "20:30", "21:35", "2h05 · direto", 31.05, "El Prat → LIS", "Só bolsa pequena", ""], ["Avião", "Ryanair FR3078 (Regular)", "20:30", "21:35", "2h05 · direto", 54.54, "El Prat → LIS", "Mala de 10 kg inclusa", "Aproveita o sábado inteiro em Barcelona", "rec"]]}], "DAYS": [["02/01", "sáb", "sev", "Lisboa → Sevilha", "Ônibus FlixBus 11:10 (chega 19:15). Check-in e jantar de tapas no El Rinconcillo."], ["03/01", "dom", "sev", "Sevilha", "Real Alcázar cedo + Catedral e Giralda. Tarde em Santa Cruz. Flamenco à noite."], ["04/01", "seg", "sev", "Sevilha", "Plaza de España e Parque de María Luisa. Triana e mercado. Pôr do sol nas Setas."], ["05/01", "ter", "mad", "Sevilha → Madrid", "Trem Ouigo 07:13 (~2h40). 18h: Cabalgata de Reyes, de Castellana a Cibeles."], ["06/01", "qua", "mad", "Madrid (feriado de Reis)", "Retiro, Sol, Plaza Mayor e roscón de reyes. Palácio Real fechado."], ["07/01", "qui", "mad", "Madrid", "Palácio Real + Almudena de manhã. Prado à tarde. Jantar no Botín."], ["08/01", "sex", "mad", "Bate-volta Toledo", "Trem cedo (~35 min). Catedral e judiaria. À noite: San Miguel e churros na San Ginés."], ["09/01", "sáb", "bcn", "Madrid → Barcelona", "Trem Atocha → Sants (~3h). Tarde no Bairro Gótico e El Born."], ["10/01", "dom", "bcn", "Barcelona", "Sagrada Família de manhã. Passeig de Gràcia: Casa Batlló e La Pedrera."], ["11/01", "seg", "bcn", "Barcelona", "Park Güell e Gràcia. Fim de tarde no El Xampanyet."], ["12/01", "ter", "bcn", "Barcelona", "La Boqueria e Ramblas. Arroz na Barceloneta. Montjuïc no fim da tarde."], ["13/01", "qua", "bcn", "Barcelona", "Museu do Barça ou Palau de la Música. Noite livre."], ["14/01", "qui", "bcn", "Barcelona", "Dia livre: compras nas liquidações ou bairro favorito."], ["15/01", "sex", "bcn", "Barcelona", "Bunkers del Carmel ao pôr do sol. Jantar de despedida."], ["16/01", "sáb", "bcn", "Barcelona → Lisboa", "Dia livre e voo à noite (Ryanair 20:30). Aerobus ou trem R2 até o aeroporto."]]};
 const GUIA_BUDGET = 4580; // orçamento total da planilha (€), para os dois
 
 // Itens que não estão nas listas de passeios/restaurantes da página original.
 GUIA_DATA.info['Bairro Santa Cruz'] = {h:'Foi a judiaria (bairro judeu) de Sevilha na Idade Média. Hoje é um labirinto de ruelas, pátios e pracinhas com laranjeiras, colado ao Real Alcázar.', c:['O Callejón del Agua corre ao longo do muro do Alcázar.','A Plaza de Santa Cruz foi onde estava a igreja em que o pintor Murillo foi enterrado; a igreja foi destruída no início do século XIX e os restos dele se perderam.','As ruas estreitas foram feitas assim de propósito: guardam sombra no verão.']};
 
-// Sevilha dia a dia. slot: manha | tarde | noite. ref aponta para o passeio,
-// restaurante ou hospedagem da página original (mesmo nome).
-const GUIA_SEV_DAYS = [
+// Dia a dia de cada cidade. slot: manha | tarde | noite. ref aponta para o passeio,
+// restaurante ou hospedagem da página original (mesmo nome). opt:true = opcional.
+// sleep: onde dormem naquela noite (ref = hospedagem com foto; sem ref = ainda a definir).
+// 13/12/2026: Madrid e Barcelona montadas no mesmo formato de Sevilha, a pedido do Danilo.
+const GUIA_DAYS = {
+ sev:[
   {iso:'2027-01-02', wd:'sáb', tag:'Chegada', title:'Lisboa → Sevilha', sub:'Dia de estrada: chegada à noite e jantar de tapas.',
    items:[
      {k:'s02-bus', slot:'manha', kind:'move', name:'Ônibus FlixBus Lisboa → Sevilha', sub:'Oriente 11:10 → Plaza de Armas 19:15 · direto', pp:54.69},
      {k:'s02-checkin', slot:'noite', kind:'stay', name:'Check-in na Minicasa', sub:'Metrô até San Juan de Aznalfarache (~25 min)', ref:'minicasa'},
    ],
-   food:[{k:'s02-rinconcillo', when:'Jantar', ref:'El Rinconcillo'}]},
+   food:[{k:'s02-rinconcillo', when:'Jantar', ref:'El Rinconcillo'}],
+   sleep:{ref:'minicasa', txt:'Noite 1 de 3 · check-out 05/01'}},
   {iso:'2027-01-03', wd:'dom', tag:'Dia 2', title:'Centro histórico', sub:'Dia cheio a pé, tudo perto da Catedral.',
    items:[
      {k:'s03-alcazar', slot:'manha', kind:'tour', ref:'Real Alcázar'},
@@ -2477,21 +2485,122 @@ const GUIA_SEV_DAYS = [
      {k:'s03-santacruz', slot:'tarde', kind:'tour', name:'Bairro Santa Cruz', pp:0, note:'Gratuito, caminhada entre a Catedral e o Alcázar.'},
      {k:'s03-flamenco', slot:'noite', kind:'tour', ref:'Show de flamenco'},
    ],
-   food:[{k:'s03-bodega', when:'Almoço', ref:'Bodega Santa Cruz "Las Columnas"'},{k:'s03-morales', when:'Jantar', ref:'Casa Morales'}]},
+   food:[{k:'s03-bodega', when:'Almoço', ref:'Bodega Santa Cruz "Las Columnas"'},{k:'s03-morales', when:'Jantar', ref:'Casa Morales'}],
+   sleep:{ref:'minicasa', txt:'Noite 2 de 3 · check-out 05/01'}},
   {iso:'2027-01-04', wd:'seg', tag:'Dia 3', title:'Plaza de España e Triana', sub:'Parque de manhã, Triana à tarde e pôr do sol nas Setas.',
    items:[
      {k:'s04-plaza', slot:'manha', kind:'tour', ref:'Plaza de España + María Luisa'},
      {k:'s04-triana', slot:'tarde', kind:'tour', ref:'Triana + Mercado de Triana'},
      {k:'s04-setas', slot:'noite', kind:'tour', ref:'Setas de Sevilla (mirante)'},
    ],
-   food:[{k:'s04-blanca', when:'Almoço', ref:'Blanca Paloma (Triana)'},{k:'s04-eslava', when:'Jantar', ref:'Espacio Eslava'}]},
+   food:[{k:'s04-blanca', when:'Almoço', ref:'Blanca Paloma (Triana)'},{k:'s04-eslava', when:'Jantar', ref:'Espacio Eslava'}],
+   sleep:{ref:'minicasa', txt:'Noite 3 de 3 · check-out amanhã cedo'}},
   {iso:'2027-01-05', wd:'ter', tag:'Partida', title:'Sevilha → Madrid', sub:'Sair cedo: o trem sai 07:13 de Santa Justa.',
    items:[
      {k:'s05-checkout', slot:'manha', kind:'stay', name:'Check-out da Minicasa', sub:'Táxi até Santa Justa (~20 min)', ref:'minicasa'},
      {k:'s05-trem', slot:'manha', kind:'move', name:'Trem Ouigo Sevilha → Madrid', sub:'Santa Justa 07:13 → Atocha 09:52', pp:19},
    ],
-   food:[]},
-];
+   food:[], sleep:{txt:'Esta noite já é em Madrid (aba Madrid)'}},
+ ],
+ mad:[
+  {iso:'2027-01-05', wd:'ter', tag:'Chegada', title:'Chegada e Cabalgata de Reyes', sub:'Chegam 09:52 em Atocha. À noite, o desfile dos Reis Magos.',
+   items:[
+     {k:'m05-trem', slot:'manha', kind:'move', name:'Chegada do trem em Atocha', sub:'09:52 · Ouigo vindo de Sevilha', pp:0},
+     {k:'m05-checkin', slot:'manha', kind:'stay', name:'Deixar as malas no apartamento', sub:'Barrio de las Letras, ~10 min a pé de Atocha', ref:'letras'},
+     {k:'m05-cabalgata', slot:'noite', kind:'tour', ref:'Cabalgata de Reyes'},
+   ],
+   food:[{k:'m05-campana', when:'Almoço', ref:'La Campana (bocadillo de calamares)'}],
+   sleep:{ref:'letras', txt:'Noite 1 de 4 · check-out 09/01'}},
+  {iso:'2027-01-06', wd:'qua', tag:'Dia 2', title:'Feriado de Reis', sub:'Dia dos Reis: muita coisa fecha (o Palácio Real também). Dia de passear ao ar livre.',
+   items:[
+     {k:'m06-retiro', slot:'manha', kind:'tour', ref:'Retiro + Palácio de Cristal'},
+     {k:'m06-centro', slot:'tarde', kind:'tour', ref:'Plaza Mayor, Sol e La Latina'},
+     {k:'m06-roscon', slot:'tarde', kind:'tour', name:'Provar o roscón de reyes', pp:0, note:'O bolo típico do Dia de Reis, vendido em qualquer padaria nessa data.'},
+   ],
+   food:[{k:'m06-labra', when:'Almoço', ref:'Casa Labra'},{k:'m06-lucio', when:'Jantar', ref:'Casa Lucio'}],
+   sleep:{ref:'letras', txt:'Noite 2 de 4 · check-out 09/01'}},
+  {iso:'2027-01-07', wd:'qui', tag:'Dia 3', title:'Palácio Real e Prado', sub:'Palácio e Almudena de manhã, Prado à tarde e jantar no Botín.',
+   items:[
+     {k:'m07-palacio', slot:'manha', kind:'tour', ref:'Palácio Real'},
+     {k:'m07-almudena', slot:'manha', kind:'tour', name:'Catedral de la Almudena', pp:0, note:'Ao lado do Palácio Real. Valor da entrada a conferir.'},
+     {k:'m07-prado', slot:'tarde', kind:'tour', ref:'Museo del Prado'},
+     {k:'m07-reina', slot:'tarde', kind:'tour', ref:'Museo Reina Sofía', opt:true},
+   ],
+   food:[{k:'m07-botin', when:'Jantar', ref:'Botín'}],
+   sleep:{ref:'letras', txt:'Noite 3 de 4 · check-out 09/01'}},
+  {iso:'2027-01-08', wd:'sex', tag:'Dia 4', title:'Bate-volta a Toledo', sub:'Trem cedo (~35 min). Volta à tarde para a noite em Madrid.',
+   items:[
+     {k:'m08-tremtoledo', slot:'manha', kind:'move', name:'Trem Atocha → Toledo', sub:'~35 min · comprar com antecedência', pp:0},
+     {k:'m08-toledo', slot:'manha', kind:'tour', ref:'Toledo: Catedral'},
+     {k:'m08-judiaria', slot:'tarde', kind:'tour', name:'Judiaria de Toledo', pp:0, note:'Ruas gratuitas; sinagogas com entrada à parte.'},
+     {k:'m08-bernabeu', slot:'noite', kind:'tour', ref:'Tour do Bernabéu', opt:true},
+   ],
+   food:[{k:'m08-sanmiguel', when:'Jantar', ref:'Mercado de San Miguel'},{k:'m08-sangines', when:'Sobremesa', ref:'Chocolatería San Ginés'}],
+   sleep:{ref:'letras', txt:'Noite 4 de 4 · check-out amanhã'}},
+  {iso:'2027-01-09', wd:'sáb', tag:'Partida', title:'Madrid → Barcelona', sub:'Trem sem madrugar: 09:59 de Atocha.',
+   items:[
+     {k:'m09-checkout', slot:'manha', kind:'stay', name:'Check-out do apartamento', sub:'~10 min a pé até Atocha', ref:'letras'},
+     {k:'m09-trem', slot:'manha', kind:'move', name:'Trem Madrid → Barcelona', sub:'Atocha 09:59 → Sants 13:24 · trem 06013', pp:24.79},
+   ],
+   food:[], sleep:{txt:'Esta noite já é em Barcelona (aba Barcelona)'}},
+ ],
+ bcn:[
+  {iso:'2027-01-09', wd:'sáb', tag:'Chegada', title:'Chegada e Bairro Gótico', sub:'Chegam 13:24 em Sants. Tarde a pé pelo Gótico e El Born.',
+   items:[
+     {k:'b09-trem', slot:'tarde', kind:'move', name:'Chegada do trem em Sants', sub:'13:24 · vindo de Madrid', pp:0},
+     {k:'b09-gotico', slot:'tarde', kind:'tour', ref:'Bairro Gótico + El Born'},
+   ],
+   food:[{k:'b09-catalana', when:'Jantar', ref:'Cervecería Catalana'}],
+   sleep:{txt:'A definir: o Airbnb do Lluís só cobre 10 a 14/01'}},
+  {iso:'2027-01-10', wd:'dom', tag:'Dia 2', title:'Gaudí no Eixample', sub:'Sagrada Família de manhã e Passeig de Gràcia à tarde.',
+   items:[
+     {k:'b10-sagrada', slot:'manha', kind:'tour', ref:'Sagrada Família (com audioguia)'},
+     {k:'b10-batllo', slot:'tarde', kind:'tour', ref:'Casa Batlló'},
+     {k:'b10-pedrera', slot:'tarde', kind:'tour', ref:'La Pedrera (Casa Milà)', opt:true},
+   ],
+   food:[], sleep:{ref:'lluis', txt:'Noite 1 de 4 no Lluís · check-out 14/01'}},
+  {iso:'2027-01-11', wd:'seg', tag:'Dia 3', title:'Park Güell e Gràcia', sub:'Park Güell de manhã, Gràcia à tarde e fim de tarde no El Born.',
+   items:[
+     {k:'b11-guell', slot:'manha', kind:'tour', ref:'Park Güell (zona monumental)'},
+     {k:'b11-gracia', slot:'tarde', kind:'tour', name:'Bairro de Gràcia', pp:0, note:'Gratuito: praças, lojinhas e cafés.'},
+   ],
+   food:[{k:'b11-xampanyet', when:'Fim de tarde', ref:'El Xampanyet'}],
+   sleep:{ref:'lluis', txt:'Noite 2 de 4 no Lluís · check-out 14/01'}},
+  {iso:'2027-01-12', wd:'ter', tag:'Dia 4', title:'Boqueria, praia e Montjuïc', sub:'Mercado e Ramblas, arroz na Barceloneta e Montjuïc no fim da tarde.',
+   items:[
+     {k:'b12-ramblas', slot:'manha', kind:'tour', name:'La Rambla', pp:0, note:'Gratuito. Atenção a batedores de carteira.'},
+     {k:'b12-montjuic', slot:'noite', kind:'tour', ref:'Montjuïc (teleférico)', opt:true},
+   ],
+   food:[{k:'b12-boqueria', when:'Manhã', ref:'Mercat de La Boqueria'},{k:'b12-cansole', when:'Almoço', ref:'Can Solé (Barceloneta)'}],
+   sleep:{ref:'lluis', txt:'Noite 3 de 4 no Lluís · check-out 14/01'}},
+  {iso:'2027-01-13', wd:'qua', tag:'Dia 5', title:'Barça ou Palau de la Música', sub:'Escolham um dos dois. Noite livre.',
+   items:[
+     {k:'b13-barca', slot:'tarde', kind:'tour', ref:'Museu do Barça', opt:true},
+     {k:'b13-palau', slot:'tarde', kind:'tour', ref:'Palau de la Música Catalana', opt:true},
+   ],
+   food:[{k:'b13-calpep', when:'Jantar', ref:'Cal Pep'}],
+   sleep:{ref:'lluis', txt:'Noite 4 de 4 no Lluís · check-out amanhã'}},
+  {iso:'2027-01-14', wd:'qui', tag:'Dia 6', title:'Dia livre', sub:'Compras nas liquidações de janeiro ou voltar ao bairro favorito.',
+   items:[
+     {k:'b14-checkout', slot:'manha', kind:'stay', name:'Check-out do Lluís', sub:'Trocar para a hospedagem das últimas noites', ref:'lluis'},
+     {k:'b14-livre', slot:'tarde', kind:'tour', name:'Compras nas liquidações', pp:0, note:'Em janeiro as lojas espanholas fazem as "rebajas".'},
+   ],
+   food:[{k:'b14-cova', when:'Almoço', ref:'La Cova Fumada'}],
+   sleep:{txt:'A definir: falta hospedagem para 14 e 15/01'}},
+  {iso:'2027-01-15', wd:'sex', tag:'Dia 7', title:'Bunkers e despedida', sub:'Pôr do sol nos Bunkers del Carmel e jantar de despedida.',
+   items:[
+     {k:'b15-bunkers', slot:'noite', kind:'tour', name:'Bunkers del Carmel', pp:0, note:'Gratuito. Vista de 360° da cidade; melhor no pôr do sol.'},
+   ],
+   food:[{k:'b15-despedida', when:'Jantar', name:'Jantar de despedida', sub:'Escolham um lugar especial'}],
+   sleep:{txt:'A definir: falta hospedagem para 14 e 15/01'}},
+  {iso:'2027-01-16', wd:'sáb', tag:'Partida', title:'Barcelona → Lisboa', sub:'Dia livre e voo à noite.',
+   items:[
+     {k:'b16-aero', slot:'tarde', kind:'move', name:'Ir para o aeroporto El Prat', sub:'Aerobus ou trem R2', pp:0},
+     {k:'b16-voo', slot:'noite', kind:'move', name:'Voo Ryanair FR3078 → Lisboa', sub:'El Prat 20:30 → Lisboa 21:35 · mala de 10 kg', pp:54.54, plane:true},
+   ],
+   food:[], sleep:{txt:'Em casa, em Lisboa'}},
+ ],
+};
 const GUIA_SLOTS = [['manha','Manhã'],['tarde','Tarde'],['noite','Noite']];
 const GUIA_CITY = {
   sev:{name:'Sevilha', range:'02–05/01', nights:3},
@@ -2501,7 +2610,7 @@ const GUIA_CITY = {
 
 let guia = {done:{}, extra:{}, diary:{}, reviews:{}};
 let guiaLoaded = false;   // mesma proteção das viagens: sem carregar, nada é salvo
-let guiaUI = {tab:'geral', day:null, panel:null};
+let guiaUI = {tab:'geral', days:{}, panel:null};
 
 function guiaIsTrip(t){ return !!t && (t.id === 'seed-espanha' || /sevilha/i.test(t.name || '')); }
 function guiaCanEdit(){ return tripsLoaded && guiaLoaded; }
@@ -2542,10 +2651,10 @@ function guiaFood(name){ const x = GUIA_DATA.food.find(r => r[0] === name); retu
 function guiaStay(id){ return GUIA_DATA.stay.find(s => s.id === id) || null; }
 function guiaAllItems(){
   const out = {};
-  GUIA_SEV_DAYS.forEach(d => {
-    d.items.forEach(it => out[it.k] = {...it, iso:d.iso});
-    d.food.forEach(f => out[f.k] = {...f, kind:'food', iso:d.iso});
-  });
+  Object.keys(GUIA_DAYS).forEach(city => GUIA_DAYS[city].forEach(d => {
+    d.items.forEach(it => out[it.k] = {...it, iso:d.iso, city});
+    d.food.forEach(f => out[f.k] = {...f, kind:'food', iso:d.iso, city});
+  }));
   return out;
 }
 function guiaResolve(it){
@@ -2556,14 +2665,14 @@ function guiaResolve(it){
     return {name: it.name || (x && x.name), pp, img: x && x.img, sub: (pp ? tvEur(pp) + ' por pessoa' : 'Grátis'), note, info: it.ref || it.name, cat:'passeios'};
   }
   if(it.kind === 'food'){
-    const x = guiaFood(it.ref) || {name:it.ref};
+    const x = (it.ref && guiaFood(it.ref)) || {name:it.name || it.ref, dish:it.sub};
     return {name:x.name, pp:x.pp, img:x.img, sub:[x.dish, x.pp ? tvEur(x.pp) + ' por pessoa' : ''].filter(Boolean).join(' · '), note:[x.note, x.res && x.res !== 'Não' ? 'Reserva: ' + x.res : ''].filter(Boolean).join(' '), info:x.name, cat:'comida', when:it.when};
   }
   if(it.kind === 'stay'){
     const s = guiaStay(it.ref);
     return {name:it.name, sub:it.sub, img: s ? it.ref + '-1' : null, stay:s, info:null, cat:'hospedagem'};
   }
-  return {name:it.name, sub:it.sub, pp:it.pp, img:null, info:null, cat:'transporte', icon: /trem/i.test(it.name) ? 'ti-train' : 'ti-bus'};
+  return {name:it.name, sub:it.sub, pp:it.pp, img:null, info:null, cat:'transporte', icon: it.plane ? 'ti-plane' : /trem/i.test(it.name) ? 'ti-train' : /ônibus/i.test(it.name) ? 'ti-bus' : 'ti-map-pin'};
 }
 
 // ---------- telas ----------
@@ -2586,8 +2695,7 @@ function guiaDetail(t, parts){
   if(tab === 'geral') html += parts.stats + parts.rest;
   else if(tab === 'gastos') html += parts.money || '';
   else if(tab === 'tras') html += guiaTras();
-  else if(tab === 'sev') html += guiaSev(t);
-  else html += guiaCitySimple(tab);
+  else if(GUIA_DAYS[tab]) html += guiaCity(t, tab);
   return html;
 }
 
@@ -2600,23 +2708,23 @@ function guiaRow(it, r){
   const ed = guiaCanEdit();
   return `<div class="g-it ${done?'done':''}" data-act="g-open" data-k="${it.k}">
     ${guiaThumb(r.img, r.icon || (it.kind==='stay' ? 'ti-bed' : null))}
-    <div class="g-it-main"><div class="g-it-name">${r.when ? `<span class="g-when">${r.when}</span> ` : ''}${escapeHtml(r.name)}</div><div class="tv-small">${escapeHtml(r.sub || '')}</div></div>
+    <div class="g-it-main"><div class="g-it-name">${r.when ? `<span class="g-when">${r.when}</span> ` : ''}${escapeHtml(r.name)}${it.opt ? ' <span class="g-opt-tag">opcional</span>' : ''}</div><div class="tv-small">${escapeHtml(r.sub || '')}</div></div>
     <button class="g-ck" data-act="${ed?'g-done':''}" data-k="${it.k}" aria-label="${done?'Desmarcar':'Marcar como feito'}" aria-pressed="${done}">${done?'✓':''}</button>
   </div>`;
 }
 
-function guiaSev(t){
-  const days = GUIA_SEV_DAYS;
-  if(!guiaUI.day || !days.some(d => d.iso === guiaUI.day)){
+function guiaCity(t, city){
+  const days = GUIA_DAYS[city];
+  if(!guiaUI.days[city] || !days.some(d => d.iso === guiaUI.days[city])){
     const today = tvTodayISO();
-    guiaUI.day = days.some(d => d.iso === today) ? today : days[0].iso;
+    guiaUI.days[city] = days.some(d => d.iso === today) ? today : days[0].iso;
   }
-  const d = days.find(x => x.iso === guiaUI.day);
+  const d = days.find(x => x.iso === guiaUI.days[city]);
   const ed = guiaCanEdit();
   let html = `<div class="g-days">${days.map(x => {
     const all = [...x.items, ...x.food];
     const n = all.filter(i => guia.done[i.k]).length;
-    return `<button class="g-day ${x.iso===d.iso?'on':''}" data-act="g-day" data-v="${x.iso}" aria-pressed="${x.iso===d.iso}">
+    return `<button class="g-day ${x.iso===d.iso?'on':''}" data-act="g-day" data-city="${city}" data-v="${x.iso}" aria-pressed="${x.iso===d.iso}">
       <span>${x.wd}</span><b>${x.iso.slice(8)}</b><i>${x.tag}</i>${n ? `<em>${n}/${all.length} ✓</em>` : ''}</button>`;
   }).join('')}</div>`;
 
@@ -2627,7 +2735,7 @@ function guiaSev(t){
     html += `<div class="g-lb">${label}</div>` + its.map(i => guiaRow(i, guiaResolve(i))).join('');
   });
   // Itens que o casal adicionou neste dia
-  const extra = guia.extra[d.iso] || [];
+  const extra = guia.extra[d.iso] || []; // por data: o dia de troca de cidade mostra os mesmos planos nas duas abas
   if(extra.length){
     html += `<div class="g-lb">Planos de vocês</div>` + extra.map(e => `<div class="g-it ${e.done?'done':''}">
       <div class="g-th g-th-ic"><i class="ti ti-pencil" aria-hidden="true"></i></div>
@@ -2662,26 +2770,17 @@ function guiaSev(t){
   </div>`;
 
   // Onde dormimos
-  const idx = days.indexOf(d);
-  const stay = guiaStay('minicasa');
-  const night = idx < days.length - 1 ? `Noite ${idx+1} de 3 · check-out 05/01` : 'Check-out hoje de manhã';
+  const sl = d.sleep || {};
+  const stay = sl.ref ? guiaStay(sl.ref) : null;
   html += `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:4px">Onde dormimos</div>
-    <div class="g-it" data-act="g-stay" data-v="minicasa">${guiaThumb('minicasa-1')}
-      <div class="g-it-main"><div class="g-it-name">Minicasa</div><div class="tv-small">${night}</div></div></div>
-    ${stay ? `<div class="tv-small">${escapeHtml(stay.w)} · ${stay.min} min de ${escapeHtml(stay.how)} até ${escapeHtml('a Catedral')}</div>` : ''}
+    ${stay ? `<div class="g-it" data-act="g-stay" data-v="${stay.id}">${guiaThumb(stay.id + '-1')}
+      <div class="g-it-main"><div class="g-it-name">${escapeHtml(stay.n)}</div><div class="tv-small">${escapeHtml(sl.txt || '')}</div></div></div>
+      <div class="tv-small">${escapeHtml(stay.w)} · ${stay.min} min ${stay.how === 'a pé' ? 'a pé' : 'de ' + escapeHtml(stay.how)} até o centro</div>`
+    : `<div class="g-it" style="cursor:default">${guiaThumb(null, 'ti-bed')}<div class="g-it-main"><div class="g-it-name">${escapeHtml(sl.txt || '')}</div></div></div>`}
   </div>`;
   return html;
 }
 function guiaDayTitle(d){ const [y,m,dd] = d.iso.split('-'); return `${d.wd[0].toUpperCase()+d.wd.slice(1)}, ${dd}/${m} · ${escapeHtml(d.title)}`; }
-
-function guiaCitySimple(code){
-  const c = GUIA_CITY[code];
-  const days = GUIA_DATA.DAYS.filter(x => x[2] === code);
-  return `<div class="tv-sec"><div class="g-dt">${c.name} · ${c.range}</div>
-    <div class="tv-small" style="margin-bottom:8px">${c.nights} noites. O dia a dia completo (com ✓, diário e gastos do dia) entra aqui no mesmo formato de Sevilha.</div>
-    ${days.map(x => `<div class="g-sday"><div class="g-sday-d"><b>${x[0].slice(0,2)}</b><span>${x[1]}</span></div><div><div class="g-it-name">${escapeHtml(x[3])}</div><div class="tv-small">${escapeHtml(x[4])}</div></div></div>`).join('')}
-  </div>`;
-}
 
 function guiaTras(){
   return GUIA_DATA.TR.map(leg => {
@@ -2735,22 +2834,22 @@ function guiaRenderPanel(){
   if(p.stay){
     const s = guiaStay(p.stay);
     body = `<img class="g-hero" src="${GUIA_IMG}${p.stay}-1.jpg" alt="">
-      <div class="tv-small" style="margin-top:10px">Hospedagem · Sevilha · ${tvEur(s.pr).replace('€','R$')} · ${escapeHtml(s.pn.split(' · ')[0])}</div>
+      <div class="tv-small" style="margin-top:10px">Hospedagem · ${GUIA_CITY[s.city].name} · ${s.pr ? tvEur(s.pr).replace('€','R$') + ' · ' : ''}${escapeHtml((s.pn||'').split(' · ')[0])}</div>
       <div class="tv-sheet-title">${escapeHtml(s.n)}</div>
       <div class="tv-small">${escapeHtml(s.t)} · ${escapeHtml(s.w)} · nota ${escapeHtml(s.r)} (${s.rv} avaliações)</div>
       <div class="g-lb">Prós</div><ul class="g-ul">${s.p.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
       <div class="g-lb">Contras</div><ul class="g-ul">${s.c.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      ${s.url ? `<a class="g-ta" href="${s.url}" target="_blank" rel="noopener">Ver o anúncio no Airbnb ↗</a>` : ''}`;
+      ${s.url && s.url.length > 30 ? `<a class="g-ta" href="${s.url}" target="_blank" rel="noopener">Ver o anúncio no Airbnb ↗</a>` : ''}`;
   } else {
     const it = guiaAllItems()[p.k];
     const r = guiaResolve(it);
     const inf = (r.info && GUIA_DATA.info[r.info]) || null;
     const kindLabel = it.kind === 'food' ? 'Restaurante' : it.kind === 'tour' ? 'Passeio' : it.kind === 'stay' ? 'Hospedagem' : 'Traslado';
     const ta = inf && inf.ta && inf.ta[0] ? `Tripadvisor ${inf.ta[0]}/5` : 'Nota do Tripadvisor';
-    const taUrl = (inf && inf.u) || `https://www.tripadvisor.com.br/Search?q=${encodeURIComponent(r.name + ' Sevilha')}`;
+    const taUrl = (inf && inf.u) || `https://www.tripadvisor.com.br/Search?q=${encodeURIComponent(r.name + ' ' + GUIA_CITY[it.city].name)}`;
     const rv = (r.info && guia.reviews[r.info]) || {};
     body = `${r.img ? `<img class="g-hero" src="${GUIA_IMG}${r.img}.jpg" alt="">` : ''}
-      <div class="tv-small" style="margin-top:10px">${kindLabel} · Sevilha${r.pp ? ' · ' + tvEur(r.pp) + ' por pessoa' : ''}</div>
+      <div class="tv-small" style="margin-top:10px">${kindLabel} · ${GUIA_CITY[it.city].name}${r.pp ? ' · ' + tvEur(r.pp) + ' por pessoa' : ''}</div>
       <div class="tv-sheet-title">${escapeHtml(r.name)}</div>
       ${r.note ? `<div class="tv-small" style="margin-top:-8px">${escapeHtml(r.note)}</div>` : ''}
       ${inf && inf.h ? `<div class="g-lb">História</div><div class="g-txt">${escapeHtml(inf.h)}</div>` : ''}
@@ -2800,13 +2899,13 @@ function guiaPanelAction(a, b){
 // ---------- ações dentro da ficha ----------
 function guiaAction(act, el, t){
   if(act === 'g-tab'){ guiaUI.tab = el.dataset.v; renderTripsView(); return true; }
-  if(act === 'g-day'){ guiaUI.day = el.dataset.v; renderTripsView(); return true; }
+  if(act === 'g-day'){ guiaUI.days[el.dataset.city] = el.dataset.v; renderTripsView(); return true; }
   if(act === 'g-open'){ guiaOpen(el.dataset.k); return true; }
   if(act === 'g-stay'){ guiaOpenStay(el.dataset.v); return true; }
   if(act === 'g-exp'){ if(tripsLoaded) openExpenseSheet(null, {date:el.dataset.v}); return true; }
   if(!guiaCanEdit()) return act.startsWith('g-');
   if(act === 'g-done'){ const k = el.dataset.k; if(guia.done[k]) delete guia.done[k]; else guia.done[k] = true; guiaPersist(); renderTripsView(); return true; }
-  const iso = guiaUI.day;
+  const iso = guiaUI.days[guiaUI.tab];
   const list = guia.extra[iso] = guia.extra[iso] || [];
   if(act === 'g-x-add'){
     const inp = document.getElementById('guiaAddInput');
