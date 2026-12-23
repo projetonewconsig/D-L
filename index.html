@@ -714,6 +714,18 @@
   .g-tiles3{grid-template-columns:repeat(3,minmax(0,1fr)) !important;}
   .g-tiles3 .g-tile:last-child:nth-child(odd){grid-column:auto;}
   .g-import{border:1.5px solid var(--sun);background:#fffaeb;}
+  /* Confirmados, Documentos e Hospedagens (23/12/2026) */
+  .g-okb{display:inline-block;background:#1b7f4b;color:#fff;border-radius:99px;padding:1px 8px;font-size:10px;font-weight:700;vertical-align:middle;text-transform:none;letter-spacing:0;}
+  .g-conf{background:#e9f6ee !important;border-color:#1b7f4b !important;}
+  .g-conf .g-badge{background:#1b7f4b;color:#fff;}
+  .g-resv{border:1.5px solid #1b7f4b;background:#f2faf5;}
+  .g-chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px;}
+  .g-chip{border:1px solid var(--blue-line);background:#fff;color:var(--ink);border-radius:99px;padding:7px 14px;min-height:36px;font-family:Inter,sans-serif;font-size:13px;font-weight:600;cursor:pointer;}
+  .g-chip.on{background:var(--deep);border-color:var(--deep);color:#fff;}
+  .g-doc{background:#fff;border:1px solid var(--blue-line);border-radius:12px;padding:10px;margin-bottom:8px;}
+  .g-doc-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:13.5px;}
+  .g-drow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px solid var(--blue-line);font-size:13px;color:var(--ink-soft);}
+  .g-drow b{color:var(--ink);text-align:right;}
   .g-opt-tag{font-size:10px;font-weight:600;color:var(--ink-soft);background:var(--blue-tint);border-radius:99px;padding:1px 7px;vertical-align:middle;}
   .g-it.done .g-it-name{text-decoration:line-through;color:var(--ink-soft);}
   .g-it-main{flex:1;min-width:0;}
@@ -2564,6 +2576,7 @@ function anexoPick(kind){
         const id = tvId();
         const { error } = await sb.from('app_data').upsert({key:'anexo_' + id, value:{name, type, size, data}, updated_at:new Date().toISOString()});
         if(error) throw error;
+        (window.__anexoCache = window.__anexoCache || {})[id] = data; // evita baixar de novo para ler o PDF
         resolve({id, name, type, size, at:new Date().toISOString()});
       }catch(e){
         console.error('Falha ao anexar', e);
@@ -2835,7 +2848,7 @@ function guiaDayItems(d){ return d.items.map(it => it.leg != null ? guiaLegItem(
 function guiaTransportEst(){ return GUIA_DATA.TR.reduce((a, l, i) => a + guiaLeg(i)[5] * 2, 0) + 169.96; }
 function guiaBudgetTotal(){ return 4580 - 476 + guiaTransportEst(); }
 
-let guia = {done:{}, extra:{}, diary:{}, reviews:{}, tras:{}, trasEdit:{}, files:{}, iexp:{}};
+let guia = {done:{}, extra:{}, diary:{}, reviews:{}, tras:{}, trasEdit:{}, files:{}, iexp:{}, docInfo:{}};
 let guiaLoaded = false;   // mesma proteção das viagens: sem carregar, nada é salvo
 let guiaUI = {tab:'geral', days:{}, panel:null};
 
@@ -2850,7 +2863,7 @@ function guiaIsTrip(t){ return !!guiaKind(t); }
 function guiaCanEdit(){ return tripsLoaded && guiaLoaded; }
 function guiaFix(v){
   const g = (v && typeof v === 'object') ? v : {};
-  return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}, tras:g.tras||{}, trasEdit:g.trasEdit||{}, files:g.files||{}, iexp:g.iexp||{}};
+  return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}, tras:g.tras||{}, trasEdit:g.trasEdit||{}, files:g.files||{}, iexp:g.iexp||{}, docInfo:g.docInfo||{}};
 }
 
 let guiaSaveTimer = null;
@@ -2903,10 +2916,16 @@ function guiaResolve(it){
     return {name:x.name, pp:x.pp, img:x.img, sub:[x.dish, x.pp ? tvEur(x.pp) + ' por pessoa' : ''].filter(Boolean).join(' · '), note:[x.note, x.res && x.res !== 'Não' ? 'Reserva: ' + x.res : ''].filter(Boolean).join(' '), info:it.info || x.name, cat:'comida', when:it.when};
   }
   if(it.kind === 'stay'){
-    const s = guiaStay(it.ref);
-    return {name:it.name, sub:it.sub, img: s ? s.img : null, stay:s, info:null, cat:'hospedagem'};
+    // 23/12/2026: check-in/check-out seguem a hospedagem reservada da cidade (a com reserva anexada).
+    const cid = (it.ref && it.city && GUIA_PICK[it.city]) ? guiaCityStayId(it.city) : it.ref;
+    const s = cid ? guiaStay(cid) : null;
+    if(s && cid !== it.ref){
+      const out = /checkout/i.test(it.k);
+      return {name:`${out ? 'Check-out' : 'Check-in'}: ${s.n}`, sub:s.w, img:s.img, stay:s, info:null, cat:'hospedagem', reserved:guiaStayConfirmed(cid)};
+    }
+    return {name:it.name, sub:it.sub, img: s ? s.img : null, stay:s, info:null, cat:'hospedagem', reserved: s ? guiaStayConfirmed(s.id) : false};
   }
-  return {name:it.name, sub:it.sub, pp:it.pp, img:null, info:null, cat:'transporte', icon: it.plane ? 'ti-plane' : /trem/i.test(it.name) ? 'ti-train' : /ônibus/i.test(it.name) ? 'ti-bus' : 'ti-map-pin'};
+  return {name:it.name, sub:it.sub, pp:it.pp, img:null, info:null, cat:'transporte', confirmed: it.leg != null && guiaLegConfirmed(it.leg), icon: it.plane ? 'ti-plane' : /trem/i.test(it.name) ? 'ti-train' : /ônibus/i.test(it.name) ? 'ti-bus' : 'ti-map-pin'};
 }
 
 // ---------- telas ----------
@@ -2921,7 +2940,8 @@ function guiaDetail(t, parts){
     ['mad','Madrid', GUIA_CITY.mad.range + ' · 4 noites'],
     ['bcn','Barcelona', GUIA_CITY.bcn.range + ' · 7 noites'],
     ['tras','Traslados','Ônibus, trens e voos'],
-    ['rec','Recomendação','Melhor custo-benefício'],
+    ['rec','Hospedagens','Todas as opções'], // 23/12/2026: antes "Recomendação" (só tinha hospedagens)
+    ['docs','Documentos', (() => { const n = GUIA_DATA.TR.filter((l, i) => guiaLegConfirmed(i)).length + GUIA_DATA.stay.filter(x => guiaStayConfirmed(x.id)).length; return n ? n + ' confirmado' + (n > 1 ? 's' : '') : 'Passagens e reservas'; })()],
     ['gastos','Gastos', tvEur(spent) + ' lançados'],
   ];
   // A ficha antiga diz "Datas a definir"; no guia as datas já estão fechadas.
@@ -2940,7 +2960,8 @@ function guiaDetail(t, parts){
     html += guiaBudget(t) + m.slice(Math.max(0, m.lastIndexOf('<div class="tv-sec"')));
   }
   else if(tab === 'tras') html += guiaTras();
-  else if(tab === 'rec') html += guiaRec();
+  else if(tab === 'rec') html += guiaHosp();
+  else if(tab === 'docs') html += guiaDocs();
   else if(GUIA_DAYS[tab]) html += guiaCity(t, tab);
   return html;
 }
@@ -2954,7 +2975,7 @@ function guiaRow(it, r){
   const ed = guiaCanEdit();
   return `<div class="g-it ${done?'done':''}" data-act="g-open" data-k="${it.k}">
     ${guiaThumb(r.img, r.icon || (it.kind==='stay' ? 'ti-bed' : null))}
-    <div class="g-it-main"><div class="g-it-name">${r.when ? `<span class="g-when">${r.when}</span> ` : ''}${escapeHtml(r.name)}${it.opt ? ' <span class="g-opt-tag">opcional</span>' : ''}</div><div class="tv-small">${escapeHtml(r.sub || '')}</div></div>
+    <div class="g-it-main"><div class="g-it-name">${r.when ? `<span class="g-when">${r.when}</span> ` : ''}${escapeHtml(r.name)}${it.opt ? ' <span class="g-opt-tag">opcional</span>' : ''}${r.confirmed ? ' <span class="g-okb">confirmado</span>' : ''}${r.reserved ? ' <span class="g-okb">reservada</span>' : ''}</div><div class="tv-small">${escapeHtml(r.sub || '')}</div></div>
     <button class="g-ck" data-act="${ed?'g-done':''}" data-k="${it.k}" aria-label="${done?'Desmarcar':'Marcar como feito'}" aria-pressed="${done}">${done?'✓':''}</button>
   </div>`;
 }
@@ -2976,7 +2997,7 @@ function guiaCity(t, city){
 
   html += `<div class="tv-sec"><div class="g-dt">${guiaDayTitle(d)}</div><div class="tv-small" style="margin-bottom:4px">${escapeHtml(guiaTxt(d.sub))}</div>`;
   GUIA_SLOTS.forEach(([s, label]) => {
-    const its = guiaDayItems(d).filter(i => i.slot === s);
+    const its = guiaDayItems(d).map(i => ({...i, city})).filter(i => i.slot === s);
     if(!its.length) return;
     html += `<div class="g-lb">${label}</div>` + its.map(i => guiaRow(i, guiaResolve(i))).join('');
   });
@@ -3017,10 +3038,10 @@ function guiaCity(t, city){
 
   // Onde dormimos
   const sl = d.sleep || {};
-  const stay = sl.ref ? guiaStay(sl.ref) : null;
+  const stay = sl.ref ? guiaStay(GUIA_PICK[city] ? guiaCityStayId(city) : sl.ref) : null; // a reservada da cidade, se houver
   html += `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:4px">Onde dormimos</div>
     ${stay ? `<div class="g-it" data-act="g-stay" data-v="${stay.id}">${guiaThumb(stay.img, 'ti-bed')}
-      <div class="g-it-main"><div class="g-it-name">${escapeHtml(stay.n)}</div><div class="tv-small">${escapeHtml(sl.txt || '')}</div></div></div>
+      <div class="g-it-main"><div class="g-it-name">${escapeHtml(stay.n)}${guiaStayConfirmed(stay.id) ? ' <span class="g-okb">reservada</span>' : ' <span class="g-opt-tag">sugestão</span>'}</div><div class="tv-small">${escapeHtml((sl.txt || '').replace(/ no Lluís/, stay.id === 'lluis' ? ' no Lluís' : ''))}</div></div></div>
       <div class="tv-small">${escapeHtml(stay.w)} · ${stay.min} min ${stay.how === 'a pé' ? 'a pé' : 'de ' + escapeHtml(stay.how)} até o centro</div>`
     : `<div class="g-it" style="cursor:default">${guiaThumb(null, 'ti-bed')}<div class="g-it-main"><div class="g-it-name">${escapeHtml(sl.txt || '')}</div></div></div>`}
   </div>`;
@@ -3036,18 +3057,22 @@ function guiaTras(){
     const isRec = ch[9] === 'rec';
     const recIdx = leg.o.findIndex(o => o[9] === 'rec');
     const others = leg.o.map((o, j) => [o, j]).filter(([o, j]) => j !== ci);
+    const files = guia.files['leg' + i] || [];
+    const conf = files.length > 0; // 23/12/2026: passagem anexada = traslado comprado
+    const optList = others.map(([o, j]) => `<div class="g-opt ${ed && !conf ? 'g-opt-pick' : ''}" ${ed && !conf ? `data-act="g-tras" data-leg="${i}" data-o="${j}" role="button" tabindex="0"` : ''}>
+        <div><i class="ti ${ic(o[0])}" aria-hidden="true"></i> <b>${o[2]} → ${o[3]}</b> · ${escapeHtml(o[1])}${o[9] === 'rec' ? ' <span class="g-opt-tag">sugerido</span>' : ''}<div class="tv-small">${escapeHtml(o[4])}${o[8] ? ' · ' + escapeHtml(o[8]) : ''}</div></div>
+        <b>${tvEur(o[5])}</b></div>`).join('');
     return `<div class="tv-sec"><div class="tv-sec-head"><div class="g-dt" style="margin:0">${escapeHtml(leg.leg)}</div><span class="tv-small">${leg.d}</span></div>
-      <div class="g-rec"><div class="g-rec-top"><span><i class="ti ${ic(ch[0])}" aria-hidden="true"></i> ${escapeHtml(ch[1])}</span><b>${tvEur(ch[5])} pp</b></div>
+      <div class="g-rec ${conf ? 'g-conf' : ''}"><div class="g-rec-top"><span><i class="ti ${ic(ch[0])}" aria-hidden="true"></i> ${escapeHtml(ch[1])}</span><b>${tvEur(ch[5])} pp</b></div>
         <div class="g-rec-time">${ch[2]} → ${ch[3]}</div><div class="tv-small">${escapeHtml(ch[4])} · ${escapeHtml(ch[6])}</div>
         <div class="tv-small">${escapeHtml(ch[7])}${ch[8] ? ' · ' + escapeHtml(ch[8]) : ''}</div>
-        <span class="g-badge">${ch.edited ? 'Editado' : guia.tras && guia.tras[i] != null ? 'Escolhido' : 'Sugerido'}</span></div>
-      <button class="g-link" data-act="g-open" data-k="${GUIA_LEG_KEY[i]}"><i class="ti ti-paperclip" aria-hidden="true"></i> Detalhes: editar, lançar gasto e anexar passagem${(guia.files['leg'+i]||[]).length ? ` (${(guia.files['leg'+i]||[]).length} anexo${(guia.files['leg'+i]||[]).length>1?'s':''})` : ''}</button>
-      ${!isRec && recIdx >= 0 && ed ? `<button class="g-link" data-act="g-tras" data-leg="${i}" data-o="${recIdx}">Voltar para a sugestão (${leg.o[recIdx][2]})</button>` : ''}
-      ${others.length ? `<details class="g-more"><summary>Outras ${others.length} opções${ed ? ' · toque para escolher' : ''}</summary>${others.map(([o, j]) => `<div class="g-opt ${ed ? 'g-opt-pick' : ''}" ${ed ? `data-act="g-tras" data-leg="${i}" data-o="${j}" role="button" tabindex="0"` : ''}>
-        <div><i class="ti ${ic(o[0])}" aria-hidden="true"></i> <b>${o[2]} → ${o[3]}</b> · ${escapeHtml(o[1])}${o[9] === 'rec' ? ' <span class="g-opt-tag">sugerido</span>' : ''}<div class="tv-small">${escapeHtml(o[4])}${o[8] ? ' · ' + escapeHtml(o[8]) : ''}</div></div>
-        <b>${tvEur(o[5])}</b></div>`).join('')}</details>` : ''}
+        <span class="g-badge">${conf ? '✓ Confirmado' : ch.edited ? 'Editado' : guia.tras && guia.tras[i] != null ? 'Escolhido' : 'Sugerido'}</span></div>
+      ${conf ? `<div class="tv-small" style="margin-top:6px">Passagem anexada: ${files.map(f => `<button class="g-link" style="padding:2px 0" data-act="g-axopen" data-id="${f.id}">📎 ${escapeHtml(f.name)}</button>`).join(' ')}</div>` : ''}
+      <button class="g-link" data-act="g-open" data-k="${GUIA_LEG_KEY[i]}"><i class="ti ti-paperclip" aria-hidden="true"></i> ${conf ? 'Detalhes: editar, gasto e anexos' : 'Detalhes: editar, lançar gasto e anexar passagem (confirma o trecho)'}</button>
+      ${!conf && !isRec && recIdx >= 0 && ed ? `<button class="g-link" data-act="g-tras" data-leg="${i}" data-o="${recIdx}">Voltar para a sugestão (${leg.o[recIdx][2]})</button>` : ''}
+      ${others.length ? `<details class="g-more"><summary>${conf ? `Ver histórico (${others.length} opções consideradas)` : `Outras ${others.length} opções${ed ? ' · toque para escolher' : ''}`}</summary>${optList}</details>` : ''}
     </div>`;
-  }).join('') + `<div class="tv-small" style="margin-top:8px">Preços por pessoa, da pesquisa feita em dez/2026. Conferir antes de comprar. A opção escolhida atualiza o dia a dia e os gastos previstos.</div>`;
+  }).join('') + `<div class="tv-small" style="margin-top:8px">Preços por pessoa, da pesquisa feita em dez/2026. Anexar a passagem em "Detalhes" confirma o trecho e leva os dados para a aba Documentos.</div>`;
 }
 
 // ---------- Recomendação (mesma lógica da página "Viagem Espanha") ----------
@@ -3067,7 +3092,7 @@ function guiaLoc(o){
   const cls = (o.how === 'a pé' && o.min <= 15) ? 'g' : o.min <= 25 ? 'm' : 'r';
   return [cls, `${o.min} min ${o.how === 'a pé' ? 'a pé' : 'de ' + o.how}`];
 }
-function guiaRec(){
+function guiaRec(only){
   const ks = ['sev','mad','bcn'];
   const tot = m => ks.reduce((a,k) => { const o = guiaStay(m[k]); return a + guiaPn(o) * GUIA_NIGHTS[k]; }, 0);
   const trR = GUIA_DATA.TR.map(l => l.o.find(o => o[9] === 'rec')).reduce((a,o) => a + o[5]*2, 0);
@@ -3080,17 +3105,20 @@ function guiaRec(){
       <div class="g-plan main"><span>Recomendado</span><b>${guiaBrl(A)}</b><span>hospedagem + traslados</span><ul>${li(GUIA_PICK)}<li>Traslados sugeridos · ${guiaBrl(trR*GUIA_RATE)}</li></ul></div>
       <div class="g-plan"><span>Econômico</span><b>${guiaBrl(B)}</b><span>opções mais baratas</span><ul>${li(GUIA_ALT)}<li>Traslados mais baratos · ${guiaBrl(trE*GUIA_RATE)}</li></ul></div>
     </div></div>`;
-  ks.forEach(k => {
+  // 23/12/2026: filtro por cidade e a hospedagem reservada (com reserva anexada) em destaque.
+  html += `<div class="g-chips">${ks.map(k => `<button class="g-chip ${k === only ? 'on' : ''}" data-act="g-hcity" data-v="${k}">${GUIA_CITY[k].name}</button>`).join('')}</div>`;
+  ks.filter(k => !only || k === only).forEach(k => {
     const list = GUIA_DATA.stay.filter(o => o.city === k && o.pr).sort((a,b) => guiaPn(a) - guiaPn(b));
     const noPrice = GUIA_DATA.stay.filter(o => o.city === k && !o.pr);
     html += `<div class="tv-sec"><div class="g-dt">${GUIA_CITY[k].name} · ${GUIA_NIGHTS[k]} noites</div>
       <div class="tv-small" style="margin-bottom:8px">${escapeHtml(GUIA_WHY[k])}</div>
-      ${list.map(o => { const [c, txt] = guiaLoc(o); const best = o.id === GUIA_PICK[k];
-        return `<div class="g-it ${best?'g-best':''}" data-act="g-stay" data-v="${o.id}">${guiaThumb(o.img, 'ti-bed')}
-          <div class="g-it-main"><div class="g-it-name">${escapeHtml(o.n)}${best ? ' <span class="g-opt-tag g-tag-best">recomendado</span>' : ''}</div>
+      ${list.concat(GUIA_DATA.stay.filter(o => o.city === k && !o.pr && guiaStayConfirmed(o.id))).map(o => { const [c, txt] = guiaLoc(o); const best = o.id === GUIA_PICK[k]; const res = guiaStayConfirmed(o.id);
+        return `<div class="g-it ${res ? 'g-resv' : best ? 'g-best' : ''}" data-act="g-stay" data-v="${o.id}">${guiaThumb(o.img, 'ti-bed')}
+          <div class="g-it-main"><div class="g-it-name">${escapeHtml(o.n)}${res ? ' <span class="g-okb">reservada</span>' : ''}${best ? ' <span class="g-opt-tag g-tag-best">recomendado</span>' : ''}</div>
           <div class="tv-small">${escapeHtml(o.t)}</div><span class="g-loc ${c}">${txt}</span></div>
-          <div class="g-price"><b>${guiaBrl(guiaPn(o))}</b><span>por noite</span></div></div>`; }).join('')}
-      ${noPrice.length ? `<div class="tv-small">Sem preço ainda: ${noPrice.map(o => escapeHtml(o.n)).join(', ')}.</div>` : ''}
+          <div class="g-price">${o.pr ? `<b>${guiaBrl(guiaPn(o))}</b><span>por noite</span>` : '<span>sem preço</span>'}</div></div>`; }).join('')}
+      ${noPrice.filter(o => !guiaStayConfirmed(o.id)).map(o => `<div class="g-it" data-act="g-stay" data-v="${o.id}">${guiaThumb(o.img, 'ti-bed')}<div class="g-it-main"><div class="g-it-name">${escapeHtml(o.n)}</div><div class="tv-small">${escapeHtml(o.t)} · sem preço ainda</div></div></div>`).join('')}
+      <div class="tv-small">Toque numa hospedagem e anexe a reserva em "Detalhes": ela vira a reservada de ${GUIA_CITY[k].name}.</div>
     </div>`;
   });
   return html + `<div class="tv-small" style="margin-top:8px">Valores de Madrid e de parte de Barcelona vieram de buscas com outras datas e foram convertidos por noite: reconfiram antes de reservar.</div>`;
@@ -3194,7 +3222,13 @@ function guiaOpenStay(id){
 }
 // Chave dos detalhes (anexos e gastos ligados): traslados usam o trecho, para a ida e a
 // chegada do mesmo trecho mostrarem a mesma passagem.
-function guiaDetKey(p){ if(p.stay) return 'stay-' + p.stay; const it = guiaAllItems()[p.k]; return it && it.leg != null ? 'leg' + it.leg : p.k; }
+function guiaDetKey(p){
+  if(p.stay) return 'stay-' + p.stay;
+  const it = guiaAllItems()[p.k];
+  if(it && it.leg != null) return 'leg' + it.leg;
+  if(it && it.kind === 'stay' && it.ref && GUIA_PICK[it.city]) return 'stay-' + guiaCityStayId(it.city); // anexar a reserva confirma a hospedagem
+  return p.k;
+}
 function guiaExpDesc(p){
   if(p.stay){ return guiaStay(p.stay).n; }
   const it = guiaAllItems()[p.k];
@@ -3340,6 +3374,13 @@ async function guiaPanelAction(a, b){
     const key = guiaDetKey(p);
     (guia.files[key] = guia.files[key] || []).push(meta);
     guiaPersist(); if(guiaUI.panel === p) guiaRenderPanel();
+    renderTripsView(); // traslado/hospedagem vira confirmado
+    // PDF de passagem ou reserva: lê os dados e leva para Documentos (e para o trecho).
+    if(/^leg\d$|^stay-/.test(key) && /pdf/.test(meta.type)){
+      anexoBusy(true); const st = document.getElementById('axState'); if(st) st.textContent = 'Lendo o PDF…';
+      await guiaReadDoc(meta, key, true);
+      anexoBusy(false); renderTripsView(); if(guiaUI.panel === p) guiaRenderPanel();
+    }
     return;
   }
   if(a === 'ax-del' && guiaCanEdit()){
@@ -3354,6 +3395,16 @@ function guiaAction(act, el, t){
   if(act === 'g-tab'){ guiaUI.tab = el.dataset.v; renderTripsView(); return true; }
   if(act === 'g-day'){ guiaUI.days[el.dataset.city] = el.dataset.v; renderTripsView(); return true; }
   if(act === 'g-open'){ guiaOpen(el.dataset.k); return true; }
+  if(act === 'g-hcity'){ guiaUI.hcity = el.dataset.v; renderTripsView(); return true; }
+  if(act === 'g-axopen'){ anexoOpen(el.dataset.id); return true; }
+  if(act === 'g-legedit'){ guiaOpen(GUIA_LEG_KEY[+el.dataset.leg]); if(guiaUI.panel){ guiaUI.panel.edit = true; guiaRenderPanel(); } return true; }
+  if(act === 'g-docread'){
+    if(!guiaCanEdit()) return true;
+    const key = el.dataset.key;
+    const f = (guia.files[key] || []).find(x => /pdf/.test(x.type) && !(guia.docInfo && guia.docInfo[x.id]));
+    if(f){ el.textContent = 'Lendo o PDF…'; guiaReadDoc(f, key).then(() => renderTripsView()); }
+    return true;
+  }
   if(act === 'g-pday'){ guiaUI.tab = 'porto'; guiaUI.days.porto = el.dataset.v; renderTripsView(); return true; }
   if(act === 'g-pimport'){
     if(!tripsLoaded) return true;
@@ -3402,6 +3453,215 @@ function guiaAction(act, el, t){
   });
 })();
 let guiaDiaryTimer = null;
+
+// =====================================================================
+// CONFIRMADOS E DOCUMENTOS DA VIAGEM (23/12/2026)
+// Pedido do Danilo:
+// - Anexar a passagem num traslado = traslado comprado → aparece "Confirmado".
+//   As outras opções ficam guardadas em "Ver histórico".
+// - Anexar a reserva numa hospedagem = hospedagem reservada da cidade → o check-in,
+//   o check-out e o "Onde dormimos" da aba da cidade passam a mostrar essa hospedagem.
+// - Nova aba "Documentos" reunindo tudo que foi anexado, com um resumo lido do PDF
+//   (data, horários, passageiros, custo total, número da reserva).
+// Decisões:
+// - A leitura é feita no próprio celular, com o pdf.js (biblioteca aberta, carregada só
+//   quando precisa). Funciona com PDFs que têm texto (FlixBus, Ryanair, Airbnb...).
+//   Foto de bilhete não é lida: os dados ficam para preencher em "Corrigir dados".
+// - O que for lido também ajusta o trecho (horários, valor por pessoa, reserva), e pode
+//   ser corrigido a qualquer momento. O resumo fica em guia.docInfo[id do anexo].
+// =====================================================================
+
+// Confirmação: traslado com anexo = comprado; hospedagem com anexo = reservada.
+function guiaLegConfirmed(i){ return (guia.files['leg' + i] || []).length > 0; }
+function guiaStayConfirmed(id){ return (guia.files['stay-' + id] || []).length > 0; }
+// Hospedagem da cidade: a reservada (com anexo); se nenhuma, a recomendada.
+function guiaCityStayId(city){
+  const r = GUIA_DATA.stay.find(s => s.city === city && guiaStayConfirmed(s.id));
+  return r ? r.id : GUIA_PICK[city];
+}
+
+// ---------- leitura do PDF ----------
+window.__anexoCache = window.__anexoCache || {};
+async function anexoGetData(id){
+  if(window.__anexoCache[id]) return window.__anexoCache[id];
+  const { data, error } = await sb.from('app_data').select('value').eq('key', 'anexo_' + id);
+  if(error) throw error;
+  const v = data && data[0] && data[0].value;
+  if(!v || !v.data) throw new Error('vazio');
+  window.__anexoCache[id] = v.data;
+  return v.data;
+}
+let docPdfLib = null;
+function docLoadPdfJs(){
+  if(docPdfLib) return docPdfLib;
+  docPdfLib = new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(window.pdfjsLib); };
+    s.onerror = () => { docPdfLib = null; fail(new Error('pdf.js')); };
+    document.head.appendChild(s);
+  });
+  return docPdfLib;
+}
+async function docPdfText(dataUrl){
+  const lib = await docLoadPdfJs();
+  const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+  const bytes = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const pdf = await lib.getDocument({data: bytes}).promise;
+  let out = '';
+  for(let p = 1; p <= Math.min(pdf.numPages, 6); p++){
+    const page = await pdf.getPage(p);
+    const tc = await page.getTextContent();
+    out += tc.items.map(i => i.str).join(' ') + '\n';
+  }
+  return out.replace(/\s+/g, ' ');
+}
+const DOC_MONTHS = {jan:1,fev:2,feb:2,mar:3,abr:4,apr:4,mai:5,may:5,jun:6,jul:7,ago:8,aug:8,set:9,sep:9,out:10,oct:10,nov:11,dez:12,dec:12,ene:1,dic:12};
+function docNum(s){
+  s = s.replace(/\s/g, '');
+  if(/,\d{2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else s = s.replace(/,/g, '');
+  const n = parseFloat(s); return isNaN(n) ? null : n;
+}
+// Leitura por padrões comuns em bilhetes e reservas (português, espanhol e inglês).
+function docParse(text, opts){
+  const info = {};
+  const dates = [];
+  text.replace(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b/g, (m, d, mo, y) => { dates.push({i: text.indexOf(m), v:`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`}); return m; });
+  const re = /\b(\d{1,2})\s*(?:de\s+)?(jan|fev|feb|mar|abr|apr|mai|may|jun|jul|ago|aug|set|sep|out|oct|nov|dez|dec|ene|dic)[a-zç]*\.?,?\s*(?:de\s+)?(20\d{2})?\b/gi;
+  let m;
+  while((m = re.exec(text))){ const mo = DOC_MONTHS[m[2].toLowerCase()]; if(mo) dates.push({i:m.index, v:`${m[3] || '2027'}-${String(mo).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`}); }
+  dates.sort((a, b) => a.i - b.i);
+  const uniq = [...new Set(dates.map(d => d.v))];
+  if(uniq[0]) info.date = uniq[0];
+  if(opts.stay && uniq[1]) { info.checkin = uniq[0]; info.checkout = uniq[1]; }
+  const times = (text.match(/\b([01]?\d|2[0-3])[:h]([0-5]\d)\b/g) || []).map(t => t.replace('h', ':').padStart(5, '0'));
+  if(!opts.stay){ if(times[0]) info.dep = times[0]; if(times[1]) info.arr = times[1]; }
+  const tot = text.match(/(valor total|total pago|preço total|importe total|amount paid|total price|total|pago)[^0-9€]{0,40}(?:€|EUR)?\s*(\d{1,3}(?:[.\s]\d{3})*[.,]\d{2}|\d+[.,]\d{2})/i);
+  if(tot) info.total = docNum(tot[2]);
+  if(info.total == null){
+    const all = [...text.matchAll(/(?:€|EUR)\s*(\d+(?:[.,]\d{2}))|(\d+(?:[.,]\d{2}))\s*(?:€|EUR)/g)].map(x => docNum(x[1] || x[2])).filter(n => n != null);
+    if(all.length) info.total = Math.max(...all);
+  }
+  const pax = text.match(/(\d+)\s*(?:x\s*)?(passageir|passenger|adult|pasajer|viajante|h[óo]spede|guest)/i);
+  if(pax) info.pax = +pax[1];
+  // Número da reserva: precisa ter pelo menos um dígito (evita pegar "Reserva confirmada").
+  const refs = [...text.matchAll(/(c[óo]digo de reserva|n[º°o]\.?\s*(?:de\s*)?reserva|n[úu]mero da reserva|booking number|booking|reservation|localizador|reserva|order|pedido)\s*(?:n[º°o]\.?|number|code|#|:)?\s*#?\s*([A-Z0-9][A-Z0-9\-]{4,})/gi)];
+  const ref = refs.find(r => /\d/.test(r[2]));
+  if(ref) info.ref = ref[2];
+  (opts.places || []).forEach(([key, list]) => { const hit = list.find(p => p && text.toLowerCase().includes(p.toLowerCase())); if(hit) info[key] = hit; });
+  return info;
+}
+// Lê o anexo (se for PDF), guarda o resumo e, se for traslado, ajusta o trecho.
+async function guiaReadDoc(meta, key, silent){
+  if(!/pdf/.test(meta.type || '')) return false;
+  try{
+    const data = await anexoGetData(meta.id);
+    const text = await docPdfText(data);
+    let places = [];
+    const leg = /^leg(\d)$/.exec(key);
+    if(leg){
+      const opts = GUIA_DATA.TR[+leg[1]].o;
+      const froms = [...new Set(opts.map(o => o[6].split(' → ')[0]))], tos = [...new Set(opts.map(o => o[6].split(' → ')[1]))];
+      places = [['from', froms], ['to', tos]];
+    }
+    const info = docParse(text, {stay: /^stay-/.test(key), places});
+    info.read = new Date().toISOString();
+    guia.docInfo = guia.docInfo || {};
+    guia.docInfo[meta.id] = info;
+    if(leg && guiaCanEdit()){
+      const i = +leg[1], prev = guia.trasEdit[i] || {};
+      const pax = info.pax || 2;
+      guia.trasEdit[i] = {...prev,
+        dep: info.dep || prev.dep, arr: info.arr || prev.arr,
+        from: info.from || prev.from, to: info.to || prev.to,
+        pp: info.total ? Math.round(info.total / pax * 100) / 100 : prev.pp,
+        note: info.ref ? `Reserva ${info.ref}` : prev.note};
+    }
+    guiaPersist();
+    return true;
+  }catch(e){
+    console.error('Falha ao ler o documento', e);
+    if(!silent) alert('Não consegui ler esse PDF automaticamente. Dá para preencher os dados em "Corrigir dados".');
+    return false;
+  }
+}
+
+// ---------- aba Documentos ----------
+function guiaFmtDate(iso){ return iso ? iso.split('-').reverse().join('/') : ''; }
+function guiaDocFiles(files, key){
+  return files.map(f => `<div class="ax-row"><div class="ax-ic"><i class="ti ${anexoIcon(f.type)}" aria-hidden="true"></i></div>
+    <div class="ax-main"><b>${escapeHtml(f.name)}</b><span>${anexoFmtSize(f.size)}${guia.docInfo && guia.docInfo[f.id] ? ' · lido' : ''}</span></div>
+    <button class="ax-btn" data-act="g-axopen" data-id="${f.id}">Ver / baixar</button></div>`).join('')
+    + (guiaCanEdit() && files.some(f => /pdf/.test(f.type) && !(guia.docInfo && guia.docInfo[f.id])) ? `<button class="g-link" data-act="g-docread" data-key="${key}"><i class="ti ti-scan" aria-hidden="true"></i> Ler dados do PDF</button>` : '');
+}
+function guiaDocInfo(files){ return (files || []).map(f => guia.docInfo && guia.docInfo[f.id]).find(Boolean) || {}; }
+function guiaDocs(){
+  let html = `<div class="tv-sec"><div class="g-dt">Documentos da viagem</div>
+    <div class="tv-small">Passagens e reservas anexadas. Anexar num traslado ou numa hospedagem confirma a escolha.</div></div>`;
+  // Traslados
+  html += `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:8px">Traslados</div>`;
+  const pend = [];
+  GUIA_DATA.TR.forEach((leg, i) => {
+    const files = guia.files['leg' + i] || [];
+    if(!files.length){ pend.push(leg.leg); return; }
+    const o = guiaLeg(i), info = guiaDocInfo(files);
+    const [f0, t0] = o[6].split(' → ');
+    const pax = info.pax || 2;
+    html += `<div class="g-doc"><div class="g-doc-top"><b><i class="ti ${o[0] === 'Avião' ? 'ti-plane' : o[0] === 'Trem' ? 'ti-train' : 'ti-bus'}" aria-hidden="true"></i> ${escapeHtml(o[1])} · ${escapeHtml(leg.leg)}</b><span class="g-okb">Confirmado</span></div>
+      <div class="tv-small">${info.read ? 'Dados lidos do PDF' : 'Dados do trecho escolhido'}${info.read ? '' : ' (anexe um PDF ou toque em "Ler dados do PDF")'}</div>
+      <div class="g-drow"><span>Data</span><b>${info.date ? guiaFmtDate(info.date) : escapeHtml(leg.d)}</b></div>
+      <div class="g-drow"><span>Saída</span><b>${o[2]} · ${escapeHtml(f0)}</b></div>
+      <div class="g-drow"><span>Chegada</span><b>${o[3]} · ${escapeHtml(t0)}</b></div>
+      <div class="g-drow"><span>Passageiros</span><b>${pax}</b></div>
+      <div class="g-drow"><span>Custo total</span><b>${tvEur(info.total != null ? info.total : o[5] * pax)}${info.total != null ? '' : ' (estimado)'}</b></div>
+      ${info.ref ? `<div class="g-drow"><span>Reserva</span><b>${escapeHtml(info.ref)}</b></div>` : ''}
+      ${guiaDocFiles(files, 'leg' + i)}
+      ${guiaCanEdit() ? `<button class="g-link" data-act="g-legedit" data-leg="${i}"><i class="ti ti-pencil" aria-hidden="true"></i> Corrigir dados</button>` : ''}
+    </div>`;
+  });
+  if(!GUIA_DATA.TR.some((l, i) => guiaLegConfirmed(i))) html += '<div class="tv-small">Nenhuma passagem anexada ainda.</div>';
+  html += `</div>`;
+  // Hospedagens
+  html += `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:8px">Hospedagens</div>`;
+  const stays = GUIA_DATA.stay.filter(s => guiaStayConfirmed(s.id));
+  stays.forEach(s => {
+    const files = guia.files['stay-' + s.id], info = guiaDocInfo(files);
+    html += `<div class="g-doc"><div class="g-doc-top"><b><i class="ti ti-bed" aria-hidden="true"></i> ${escapeHtml(s.n)} · ${GUIA_CITY[s.city].name}</b><span class="g-okb">Reservada</span></div>
+      ${info.checkin ? `<div class="g-drow"><span>Check-in</span><b>${guiaFmtDate(info.checkin)}</b></div><div class="g-drow"><span>Check-out</span><b>${guiaFmtDate(info.checkout)}</b></div>` : `<div class="g-drow"><span>Período</span><b>${GUIA_CITY[s.city].range} · ${GUIA_NIGHTS[s.city]} noites</b></div>`}
+      ${info.total != null ? `<div class="g-drow"><span>Custo total</span><b>${tvEur(info.total)}</b></div>` : ''}
+      ${info.ref ? `<div class="g-drow"><span>Reserva</span><b>${escapeHtml(info.ref)}</b></div>` : ''}
+      ${guiaDocFiles(files, 'stay-' + s.id)}
+    </div>`;
+  });
+  if(!stays.length) html += '<div class="tv-small">Nenhuma reserva anexada ainda. Em Hospedagens, toque na escolhida e anexe a reserva.</div>';
+  html += `</div>`;
+  // Outros anexos (passeios, restaurantes)
+  const items = guiaAllItems();
+  const others = Object.keys(guia.files).filter(k => !/^leg\d$|^stay-/.test(k) && (guia.files[k] || []).length && items[k] && items[k].city !== 'porto');
+  if(others.length){
+    html += `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:8px">Outros (ingressos, reservas)</div>${others.map(k => {
+      const r = guiaResolve(items[k]);
+      return `<div class="g-doc"><div class="g-doc-top"><b>${escapeHtml(r.name)}</b><span class="tv-small">${guiaFmtDate(items[k].iso)}</span></div>${guiaDocFiles(guia.files[k], k)}</div>`;
+    }).join('')}</div>`;
+  }
+  // Pendentes
+  const pendStay = ['sev','mad','bcn'].filter(c => !GUIA_DATA.stay.some(s => s.city === c && guiaStayConfirmed(s.id))).map(c => GUIA_CITY[c].name);
+  if(pend.length || pendStay.length){
+    html += `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:6px">Falta confirmar</div>
+      ${pend.length ? `<div class="tv-small">Traslados: ${pend.map(escapeHtml).join(' · ')}</div>` : ''}
+      ${pendStay.length ? `<div class="tv-small" style="margin-top:4px">Hospedagem em: ${pendStay.join(' · ')}</div>` : ''}</div>`;
+  }
+  return html;
+}
+
+// ---------- aba Hospedagens (antes "Recomendação") ----------
+function guiaHosp(){
+  const city = guiaUI.hcity || 'sev';
+  let html = guiaRec(city);
+  return html;
+}
 
 // =====================================================================
 // GUIA DO PORTO (13/12/2026)
