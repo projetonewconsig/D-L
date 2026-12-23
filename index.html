@@ -728,6 +728,12 @@
   .g-drow b{color:var(--ink);text-align:right;}
   .g-gal{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px;}
   .g-gal img{flex:0 0 88%;height:200px;object-fit:cover;border-radius:12px;scroll-snap-align:start;}
+  /* Arrastar para excluir hospedagem (23/12/2026) */
+  .g-sw{position:relative;border-radius:12px;margin-bottom:6px;overflow:hidden;}
+  .g-sw-back{position:absolute;inset:0;background:#b3261e;border-radius:12px;display:flex;justify-content:flex-end;align-items:stretch;}
+  .g-sw-del{background:none;border:0;color:#fff;font-family:Inter,sans-serif;font-size:13px;font-weight:600;width:104px;cursor:pointer;}
+  .g-sw .g-sw-front{position:relative;margin-bottom:0;transition:transform .2s ease;touch-action:pan-y;user-select:none;-webkit-user-select:none;}
+  .g-sw .g-sw-front.open{transform:translateX(-104px);}
   .g-opt-tag{font-size:10px;font-weight:600;color:var(--ink-soft);background:var(--blue-tint);border-radius:99px;padding:1px 7px;vertical-align:middle;}
   .g-it.done .g-it-name{text-decoration:line-through;color:var(--ink-soft);}
   .g-it-main{flex:1;min-width:0;}
@@ -2850,7 +2856,7 @@ function guiaDayItems(d){ return d.items.map(it => it.leg != null ? guiaLegItem(
 function guiaTransportEst(){ return GUIA_DATA.TR.reduce((a, l, i) => a + guiaLeg(i)[5] * 2, 0) + 169.96; }
 function guiaBudgetTotal(){ return 4580 - 476 + guiaTransportEst(); }
 
-let guia = {done:{}, extra:{}, diary:{}, reviews:{}, tras:{}, trasEdit:{}, files:{}, iexp:{}, docInfo:{}};
+let guia = {done:{}, extra:{}, diary:{}, reviews:{}, tras:{}, trasEdit:{}, files:{}, iexp:{}, docInfo:{}, hiddenStays:[]};
 let guiaLoaded = false;   // mesma proteção das viagens: sem carregar, nada é salvo
 let guiaUI = {tab:'geral', days:{}, panel:null};
 
@@ -2865,7 +2871,7 @@ function guiaIsTrip(t){ return !!guiaKind(t); }
 function guiaCanEdit(){ return tripsLoaded && guiaLoaded; }
 function guiaFix(v){
   const g = (v && typeof v === 'object') ? v : {};
-  return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}, tras:g.tras||{}, trasEdit:g.trasEdit||{}, files:g.files||{}, iexp:g.iexp||{}, docInfo:g.docInfo||{}};
+  return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}, tras:g.tras||{}, trasEdit:g.trasEdit||{}, files:g.files||{}, iexp:g.iexp||{}, docInfo:g.docInfo||{}, hiddenStays:g.hiddenStays||[]};
 }
 
 let guiaSaveTimer = null;
@@ -3096,6 +3102,38 @@ function guiaLoc(o){
   const cls = (o.how === 'a pé' && o.min <= 15) ? 'g' : o.min <= 25 ? 'm' : 'r';
   return [cls, `${o.min} min ${o.how === 'a pé' ? 'a pé' : 'de ' + o.how}`];
 }
+// Arrastar para a esquerda revela o botão "Excluir" (23/12/2026, pedido do Danilo).
+// Excluir só esconde a hospedagem desta lista (dá para restaurar em "Excluídas").
+function guiaSwipe(id, can, inner){
+  if(!can || !guiaCanEdit()) return inner;
+  return `<div class="g-sw"><div class="g-sw-back"><button class="g-sw-del" data-act="g-hide" data-v="${id}"><i class="ti ti-trash" aria-hidden="true"></i> Excluir</button></div>${inner}</div>`;
+}
+(function initGuiaSwipe(){
+  const view = document.getElementById('tripsView');
+  let st = null;
+  view.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.g-sw-front'); if(!el) return;
+    // fecha qualquer outro que esteja aberto
+    view.querySelectorAll('.g-sw-front.open').forEach(o => { if(o !== el) o.classList.remove('open'); });
+    st = {el, x:e.clientX, y:e.clientY, dx:0, base: el.classList.contains('open') ? -104 : 0, h:false};
+  });
+  view.addEventListener('pointermove', (e) => {
+    if(!st) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if(!st.h){ if(Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)){ st = null; return; } if(Math.abs(dx) < 8) return; st.h = true; st.el.style.transition = 'none'; }
+    st.dx = dx;
+    st.el.style.transform = `translateX(${Math.min(0, Math.max(-140, st.base + dx))}px)`;
+  });
+  const end = () => {
+    if(!st) return;
+    const el = st.el;
+    el.style.transition = ''; el.style.transform = '';
+    if(st.h){ el.classList.toggle('open', st.base + st.dx < -50); el.dataset.swiped = '1'; setTimeout(() => { delete el.dataset.swiped; }, 350); }
+    st = null;
+  };
+  view.addEventListener('pointerup', end);
+  view.addEventListener('pointercancel', end);
+})();
 function guiaRec(only){
   const ks = ['sev','mad','bcn'];
   const tot = m => ks.reduce((a,k) => { const o = guiaStay(m[k]); return a + guiaPn(o) * GUIA_NIGHTS[k]; }, 0);
@@ -3112,17 +3150,21 @@ function guiaRec(only){
   // 23/12/2026: filtro por cidade e a hospedagem reservada (com reserva anexada) em destaque.
   html += `<div class="g-chips">${ks.map(k => `<button class="g-chip ${k === only ? 'on' : ''}" data-act="g-hcity" data-v="${k}">${GUIA_CITY[k].name}</button>`).join('')}</div>`;
   ks.filter(k => !only || k === only).forEach(k => {
-    const list = GUIA_DATA.stay.filter(o => o.city === k && o.pr).sort((a,b) => guiaPn(a) - guiaPn(b));
-    const noPrice = GUIA_DATA.stay.filter(o => o.city === k && !o.pr);
+    // 23/12/2026: hospedagens excluídas (arrastando para a esquerda) somem da lista; a reservada nunca some.
+    const vis = o => guiaStayConfirmed(o.id) || !(guia.hiddenStays || []).includes(o.id);
+    const list = GUIA_DATA.stay.filter(o => o.city === k && o.pr && vis(o)).sort((a,b) => guiaPn(a) - guiaPn(b));
+    const noPrice = GUIA_DATA.stay.filter(o => o.city === k && !o.pr && vis(o));
+    const hidden = GUIA_DATA.stay.filter(o => o.city === k && !vis(o));
     html += `<div class="tv-sec"><div class="g-dt">${GUIA_CITY[k].name} · ${GUIA_NIGHTS[k]} noites</div>
       <div class="tv-small" style="margin-bottom:8px">${escapeHtml(GUIA_WHY[k])}</div>
       ${list.concat(GUIA_DATA.stay.filter(o => o.city === k && !o.pr && guiaStayConfirmed(o.id))).map(o => { const [c, txt] = guiaLoc(o); const best = o.id === GUIA_PICK[k]; const res = guiaStayConfirmed(o.id);
-        return `<div class="g-it ${res ? 'g-resv' : best ? 'g-best' : ''}" data-act="g-stay" data-v="${o.id}">${guiaThumb(o.img, 'ti-bed')}
+        return guiaSwipe(o.id, !res, `<div class="g-it ${res ? 'g-resv' : best ? 'g-best' : ''}${res ? '' : ' g-sw-front'}" data-act="g-stay" data-v="${o.id}">${guiaThumb(o.img, 'ti-bed')}
           <div class="g-it-main"><div class="g-it-name">${escapeHtml(o.n)}${res ? ' <span class="g-okb">reservada</span>' : ''}${best ? ' <span class="g-opt-tag g-tag-best">recomendado</span>' : ''}</div>
           <div class="tv-small">${escapeHtml(o.t)}</div><span class="g-loc ${c}">${txt}</span></div>
-          <div class="g-price">${o.pr ? `<b>${guiaBrl(guiaPn(o))}</b><span>por noite</span>` : '<span>sem preço</span>'}</div></div>`; }).join('')}
-      ${noPrice.filter(o => !guiaStayConfirmed(o.id)).map(o => `<div class="g-it" data-act="g-stay" data-v="${o.id}">${guiaThumb(o.img, 'ti-bed')}<div class="g-it-main"><div class="g-it-name">${escapeHtml(o.n)}</div><div class="tv-small">${escapeHtml(o.t)} · sem preço ainda</div></div></div>`).join('')}
-      <div class="tv-small">Toque numa hospedagem e anexe a reserva em "Detalhes": ela vira a reservada de ${GUIA_CITY[k].name}.</div>
+          <div class="g-price">${o.pr ? `<b>${guiaBrl(guiaPn(o))}</b><span>por noite</span>` : '<span>sem preço</span>'}</div></div>`); }).join('')}
+      ${noPrice.filter(o => !guiaStayConfirmed(o.id)).map(o => guiaSwipe(o.id, true, `<div class="g-it g-sw-front" data-act="g-stay" data-v="${o.id}">${guiaThumb(o.img, 'ti-bed')}<div class="g-it-main"><div class="g-it-name">${escapeHtml(o.n)}</div><div class="tv-small">${escapeHtml(o.t)} · sem preço ainda</div></div></div>`)).join('')}
+      <div class="tv-small">Toque numa hospedagem e anexe a reserva em "Detalhes": ela vira a reservada de ${GUIA_CITY[k].name}. Arraste para a esquerda para excluir as que não vão usar.</div>
+      ${hidden.length ? `<details class="g-more"><summary>Excluídas (${hidden.length})</summary>${hidden.map(o => `<div class="g-opt"><div>${escapeHtml(o.n)}<div class="tv-small">${escapeHtml(o.t)}</div></div>${guiaCanEdit() ? `<button class="tv-mini" data-act="g-unhide" data-v="${o.id}">Restaurar</button>` : ''}</div>`).join('')}</details>` : ''}
     </div>`;
   });
   return html + `<div class="tv-small" style="margin-top:8px">Valores de Madrid e de parte de Barcelona vieram de buscas com outras datas e foram convertidos por noite: reconfiram antes de reservar.</div>`;
@@ -3416,7 +3458,14 @@ function guiaAction(act, el, t){
     if(!guiaUI.importArmed){ guiaUI.importArmed = true; renderTripsView(); return true; }
     guiaUI.importArmed = false; portoImportApply(t); renderTripsView(); return true;
   }
-  if(act === 'g-stay'){ guiaOpenStay(el.dataset.v); return true; }
+  if(act === 'g-stay'){
+    // depois de arrastar, o toque não abre a hospedagem; com o "Excluir" aberto, o toque fecha.
+    if(el.dataset.swiped) return true;
+    if(el.classList.contains('open')){ el.classList.remove('open'); return true; }
+    guiaOpenStay(el.dataset.v); return true;
+  }
+  if(act === 'g-hide'){ if(guiaCanEdit()){ guia.hiddenStays = [...new Set([...(guia.hiddenStays || []), el.dataset.v])]; guiaPersist(); renderTripsView(); } return true; }
+  if(act === 'g-unhide'){ if(guiaCanEdit()){ guia.hiddenStays = (guia.hiddenStays || []).filter(x => x !== el.dataset.v); guiaPersist(); renderTripsView(); } return true; }
   if(act === 'g-exp'){ if(tripsLoaded) openExpenseSheet(null, {date:el.dataset.v}); return true; }
   if(act === 'g-tras'){
     if(!guiaCanEdit()) return true;
