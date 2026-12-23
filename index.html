@@ -1137,6 +1137,7 @@ async function loadState(){
     // Guia da Espanha (13/12/2026): marcações, diário e avaliações
     guia = guiaFix((data.find(r => r.key === 'guia_espanha') || {}).value);
     guiaLoaded = true;
+    nazAutoApply(); // Nazaré: troca de nome, data e gastos (uma vez só)
     syncStatus = 'synced';
   }catch(e){
     console.error('Falha ao carregar do Supabase', e);
@@ -1958,7 +1959,10 @@ function tvPill(status){
 // ---------- lista ----------
 function renderTripsList(){
   const f = tripsUI.filter;
-  const list = trips.filter(t => f === 'todas' || t.status === f);
+  // 23/12/2026: lista em ordem de data (Porto → Nazaré → Espanha). Sem data vai para o fim;
+  // a Espanha usa a data do guia (02/01/2027) enquanto a ficha não tiver data.
+  const tvSortKey = t => t.start || (guiaKind(t) === 'espanha' ? '2027-01-02' : '9999');
+  const list = trips.filter(t => f === 'todas' || t.status === f).slice().sort((a, b) => tvSortKey(a).localeCompare(tvSortKey(b)));
   const totalSpent = trips.reduce((s,t) => s + tvSpent(t), 0);
   const chips = ['todas', ...TV_STATUS_ORDER].map(k => {
     const label = k === 'todas' ? 'Todas' : TV_STATUS[k].label;
@@ -2151,6 +2155,7 @@ function renderTripDetail(t){
     html += `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:6px">Notas</div><div class="tv-notes">${escapeHtml(t.notes)}</div></div>`;
   }
   if(guiaIsTrip(t)) return guiaDetail(t, {cover:partCover, stats:partStats, money:partMoney, rest:html});
+  if(nazIsTrip(t)) return partCover + nazCard(t) + partStats + partMoney + html; // botão de organizar Nazaré (23/12/2026)
   return partCover + partStats + partMoney + html;
 }
 
@@ -2473,6 +2478,7 @@ function tvViewAction(act, el){
   if(act === 'open'){ tripsUI.view = 'detail'; tripsUI.id = el.dataset.id; tripsUI.showAllExp = false; renderTripsView(); window.scrollTo({top: document.querySelector('main').offsetTop, behavior:'smooth'}); return; }
   if(act === 'back'){ tripsUI.view = 'list'; tripsUI.id = null; renderTripsView(); return; }
   if(act.startsWith('g-')){ guiaAction(act, el, t); return; } // guia da Espanha
+  if(act === 'naz-apply'){ if(!tripsLoaded) return; if(!tripsUI.nazArmed){ tripsUI.nazArmed = true; renderTripsView(); return; } tripsUI.nazArmed = false; nazApply(t); renderTripsView(); return; }
   if(!tripsLoaded) return;
   if(act === 'new-trip'){ openTripSheet(null); return; }
   if(act === 'edit-trip' && t){ openTripSheet(t.id); return; }
@@ -2871,7 +2877,7 @@ function guiaIsTrip(t){ return !!guiaKind(t); }
 function guiaCanEdit(){ return tripsLoaded && guiaLoaded; }
 function guiaFix(v){
   const g = (v && typeof v === 'object') ? v : {};
-  return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}, tras:g.tras||{}, trasEdit:g.trasEdit||{}, files:g.files||{}, iexp:g.iexp||{}, docInfo:g.docInfo||{}, hiddenStays:g.hiddenStays||[]};
+  return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}, tras:g.tras||{}, trasEdit:g.trasEdit||{}, files:g.files||{}, iexp:g.iexp||{}, docInfo:g.docInfo||{}, hiddenStays:g.hiddenStays||[], nazDone:!!g.nazDone};
 }
 
 let guiaSaveTimer = null;
@@ -3729,6 +3735,65 @@ function guiaHosp(){
   const city = guiaUI.hcity || 'sev';
   let html = guiaRec(city);
   return html;
+}
+
+
+// =====================================================================
+// NAZARÉ (23/12/2026)
+// Pedido do Danilo: a viagem "Fátima, Batalha e Nazaré" vira só "Nazaré" (foram no
+// domingo 20/12/2026, de ônibus), com os gastos da planilha de janeiro e os em dinheiro.
+// Como no Porto, nada é gravado sozinho: a ficha mostra o botão "Organizar Nazaré" e só
+// com dois toques (confirmação) o nome, a data, o status e os gastos são atualizados.
+// =====================================================================
+const NAZ_EXPENSES = [
+  {cat:'transporte', desc:'Ônibus Rede Expressos (ida e volta)', value:51.63},   // RNE Nazaré R$ 328,02
+  {cat:'passeios',   desc:'Ascensor da Nazaré', value:8.26},                     // Serviços Municipalizados Nazaré R$ 52,48
+  {cat:'comida',     desc:'Lanche na estrada (Redespaço)', value:7.69},          // R$ 48,88
+  {cat:'comida',     desc:'Café da manhã', value:12},                            // dinheiro
+  {cat:'souvenir',   desc:'Boné e ímã de geladeira', value:10},                  // dinheiro
+];
+function nazIsTrip(t){ return !!t && (t.id === 'seed-fatima' || /nazar/i.test(t.name || '')); }
+function nazPlan(t){
+  const ex = t.expenses || [];
+  const add = NAZ_EXPENSES.filter(n => !ex.some(e => (e.desc || '').toLowerCase() === n.desc.toLowerCase()));
+  const rename = t.name !== 'Nazaré' || t.start !== '2026-12-20' || t.status !== 'feita';
+  return {add, rename};
+}
+function nazApply(t){
+  const {add, rename} = nazPlan(t);
+  if(rename){
+    t.name = 'Nazaré'; t.start = '2026-12-20'; t.end = '2026-12-20'; t.status = 'feita';
+    t.stops = [{name:'Nazaré', nights:0, notes:'Ascensor até o Sítio (mirante) e praia'}];
+    t.transport = [];
+    t.notes = 'Bate-volta de ônibus (Rede Expressos) no domingo, 20/12/2026.';
+  }
+  t.expenses = t.expenses || [];
+  add.forEach(n => t.expenses.push({id:tvId(), date:'2026-12-20', ...n}));
+  persistTrips();
+}
+// Pedido do Danilo (23/12/2026): fazer a troca direto, sem botão. Roda uma única vez,
+// quando o app carrega os dados (marca guia.nazDone para não repetir se depois ele
+// apagar ou editar algum desses gastos).
+function nazAutoApply(){
+  if(!tripsLoaded || !guiaLoaded || guia.nazDone) return;
+  const t = trips.find(nazIsTrip);
+  if(!t) return;
+  const {add, rename} = nazPlan(t);
+  if(add.length || rename) nazApply(t);
+  guia.nazDone = true;
+  guiaPersist();
+}
+function nazCard(t){
+  if(!nazIsTrip(t) || !tripsLoaded) return '';
+  const {add, rename} = nazPlan(t);
+  if(!add.length && !rename) return '';
+  return `<div class="tv-sec g-import"><div class="tv-eyebrow" style="margin-bottom:6px">Organizar Nazaré</div>
+    <ul class="g-ul" style="font-size:12.5px;margin-bottom:8px">
+      ${rename ? '<li>Nome vira "Nazaré", data 20/12/2026, status Feita (sai o plano antigo de carro com Fátima e Batalha)</li>' : ''}
+      ${add.map(a => `<li>${escapeHtml(a.desc)} · ${tvEur(a.value)}</li>`).join('')}
+    </ul>
+    ${add.length ? `<div class="tv-small" style="margin-bottom:8px">Total dos gastos: ${tvEur(add.reduce((s, a) => s + a.value, 0))}</div>` : ''}
+    <button class="g-btn-sun" style="width:100%" data-act="naz-apply">${tripsUI.nazArmed ? 'Toque de novo para confirmar' : 'Organizar Nazaré'}</button></div>`;
 }
 
 // =====================================================================
