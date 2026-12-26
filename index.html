@@ -734,6 +734,9 @@
   .g-sw-del{background:none;border:0;color:#fff;font-family:Inter,sans-serif;font-size:13px;font-weight:600;width:104px;cursor:pointer;}
   .g-sw .g-sw-front{position:relative;margin-bottom:0;transition:transform .2s ease;touch-action:pan-y;user-select:none;-webkit-user-select:none;}
   .g-sw .g-sw-front.open{transform:translateX(-104px);}
+  .tv-eur-s{display:block;font-size:11px;font-weight:500;color:var(--ink-soft);margin-top:1px}
+  .tv-eur-i{font-size:.85em;color:var(--ink-soft)}
+  .tv-rate{font-size:11.5px;color:var(--ink-soft);margin:4px 0 8px}
   .g-opt-tag{font-size:10px;font-weight:600;color:var(--ink-soft);background:var(--blue-tint);border-radius:99px;padding:1px 7px;vertical-align:middle;}
   .g-it.done .g-it-name{text-decoration:line-through;color:var(--ink-soft);}
   .g-it-main{flex:1;min-width:0;}
@@ -1834,6 +1837,17 @@ function tvEur(n){
   const r = Math.round(n*100)/100;
   return '€ ' + r.toLocaleString('pt-BR', {minimumFractionDigits: (r % 1) ? 2 : 0, maximumFractionDigits: 2});
 }
+// 26/12/2026: pedido do Danilo — gastos das viagens em real (grande) com o euro pequeno embaixo,
+// usando uma cotação fixa e mostrando a data dela. Os valores continuam guardados em euro;
+// só a exibição muda. Para atualizar a cotação, trocar TV_RATE e TV_RATE_DATE.
+const TV_RATE = 6.15, TV_RATE_DATE = '26/12/2026';
+function tvBrl(n){
+  if(n === null || n === undefined || !isFinite(n)) return 'R$ —';
+  return 'R$ ' + (Math.round(n * TV_RATE * 100)/100).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+function tvMoney(n){ return `${tvBrl(n)}<small class="tv-eur-s">${tvEur(n)}</small>`; }      // bloco: real em cima, euro pequeno embaixo
+function tvMoneyIn(n){ return `${tvBrl(n)} <span class="tv-eur-i">(${tvEur(n)})</span>`; }   // dentro de uma linha de texto
+function tvRateLine(){ return `<div class="tv-rate">Cotação: € 1 = R$ ${String(TV_RATE).replace('.', ',')} · em ${TV_RATE_DATE}</div>`; }
 function tvRange(min, max){
   if(min == null && max == null) return '€ —';
   if(min == null) return tvEur(max);
@@ -1971,7 +1985,7 @@ function renderTripsList(){
 
   let html = `<div class="tv-head">
       <div><div class="tv-eyebrow">Dan &amp; Lari</div><h2 class="tv-title">Viagens</h2></div>
-      <div class="tv-headstat">${trips.length} ${trips.length===1?'viagem':'viagens'}<br>${tvEur(totalSpent)} gastos até agora</div>
+      <div class="tv-headstat">${trips.length} ${trips.length===1?'viagem':'viagens'}<br>${tvBrl(totalSpent)} gastos até agora</div>
     </div>
     <div class="tv-chips">${chips}</div>`;
 
@@ -1990,7 +2004,7 @@ function renderTripsList(){
     const spent = tvSpent(t);
     const ch = tvCheapest(t);
     let left = '';
-    if(spent > 0) left = `<span><i class="ti ti-wallet" aria-hidden="true"></i> gasto <b>${tvEur(spent)}</b></span>`;
+    if(spent > 0) left = `<span><i class="ti ti-wallet" aria-hidden="true"></i> gasto <b>${tvBrl(spent)}</b></span>`;
     else if(ch) left = `<span><i class="ti ${(TV_MODES[ch.mode]||TV_MODES.misto).icon}" aria-hidden="true"></i> desde <b>${tvEur(ch.min != null ? ch.min : ch.max)}</b></span>`;
     else left = `<span class="tv-small">${tvDuration(t)}</span>`;
     const ideal = tvIdealText(t);
@@ -2027,7 +2041,7 @@ function renderTripDetail(t){
     <div class="tv-stats">
       <div class="tv-stat"><div class="tv-eyebrow">Duração</div><div class="tv-stat-val">${tvDuration(t)}</div></div>
       ${spent > 0
-        ? `<div class="tv-stat"><div class="tv-eyebrow">Gasto real</div><div class="tv-stat-val">${tvEur(spent)}</div></div>`
+        ? `<div class="tv-stat"><div class="tv-eyebrow">Gasto real</div><div class="tv-stat-val">${tvMoney(spent)}</div></div>`
         : `<div class="tv-stat"><div class="tv-eyebrow">Total estimado</div><div class="tv-stat-val">${tvEur(planned.total)}</div></div>`}
     </div>`;
   // Partes da ficha: o guia da Espanha reorganiza essas partes em abas.
@@ -2045,24 +2059,24 @@ function renderTripDetail(t){
       const maxV = Math.max(spent, planned.total);
       compare = `
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px">
-          <div><div class="tv-small">Gasto real</div><div class="tv-big">${tvEur(spent)}</div></div>
-          <div style="text-align:right"><div class="tv-small">Planejado</div><div class="tv-big" style="font-size:19px;color:var(--ink-soft)">${tvEur(planned.total)}</div></div>
+          <div><div class="tv-small">Gasto real</div><div class="tv-big">${tvMoney(spent)}</div></div>
+          <div style="text-align:right"><div class="tv-small">Planejado</div><div class="tv-big" style="font-size:19px;color:var(--ink-soft)">${tvMoney(planned.total)}</div></div>
         </div>
         <div class="tv-track" style="background:var(--blue-tint);margin-top:8px">
           <div class="tv-fill" style="width:${Math.round(spent/maxV*100)}%;background:${over?'var(--terracotta)':'var(--sage)'}"></div>
           <span class="tv-marker" style="left:calc(${Math.round(planned.total/maxV*100)}% - 1px)"></span>
         </div>
         <div class="tv-small" style="margin-top:6px;color:${over?'#7E3A26':'#2F4E38'}">
-          ${Math.abs(diff) < 0.005 ? 'Exatamente o planejado' : `${tvEur(Math.abs(diff))} ${over?'acima':'abaixo'} do planejado (${over?'+':'−'}${pct}%)`}
+          ${Math.abs(diff) < 0.005 ? 'Exatamente o planejado' : `${tvMoneyIn(Math.abs(diff))} ${over?'acima':'abaixo'} do planejado (${over?'+':'−'}${pct}%)`}
         </div>`;
     } else {
-      compare = `<div class="tv-big" style="margin-top:4px">${tvEur(spent)}</div>
+      compare = `<div class="tv-big" style="margin-top:4px">${tvMoney(spent)}</div>
         <div class="tv-small" style="margin-top:4px">Sem valor planejado. Preencha em Editar para comparar.</div>`;
     }
     html += `<div class="tv-sec">
       <div class="tv-eyebrow">Planejado x gasto</div>
-      ${compare}
-      <div class="tv-cats">${TV_CAT_ORDER.map(c => `<div><i class="ti ${TV_CATS[c].icon}" aria-hidden="true"></i> ${TV_CATS[c].label} <b>${tvEur(byCat[c])}</b></div>`).join('')}</div>
+      ${tvRateLine()}${compare}
+      <div class="tv-cats">${TV_CAT_ORDER.map(c => `<div><i class="ti ${TV_CATS[c].icon}" aria-hidden="true"></i> ${TV_CATS[c].label} <b>${tvMoneyIn(byCat[c])}</b></div>`).join('')}</div>
     </div>`;
   }
 
@@ -2077,7 +2091,7 @@ function renderTripDetail(t){
       return `<div class="tv-exp" data-act="${tripsLoaded?'edit-exp':''}" data-eid="${e.id}">
         <div class="tv-ic" style="background:${c.bg};color:${c.fg}"><i class="ti ${c.icon}" aria-hidden="true"></i></div>
         <div class="tv-exp-main">${escapeHtml(e.desc || c.label)}<div class="tv-small">${c.label}${e.date ? ' · ' + tvDateShort(e.date) : ''}</div></div>
-        <div class="tv-exp-val">${tvEur(e.value)}</div>
+        <div class="tv-exp-val">${tvMoney(e.value)}</div>
       </div>`;
     }).join('')}
     ${exps.length > 5 ? `<button class="tv-link" data-act="toggle-exp" style="margin-top:6px">${tripsUI.showAllExp ? 'Mostrar menos' : `Ver todos (${exps.length}) ›`}</button>` : ''}
@@ -2815,7 +2829,7 @@ function guiaOverview(){
   const hl = {sev:'Alcázar, Catedral, flamenco e Triana', mad:'Cabalgata de Reyes, Prado, Palácio Real e Toledo', bcn:'Sagrada Família, Park Güell, Gótico e Barceloneta'};
   return `<div class="tv-stats">
       <div class="tv-stat"><div class="tv-eyebrow">Duração</div><div class="tv-stat-val">14 noites</div><div class="tv-small">02 a 16/01/2027</div></div>
-      <div class="tv-stat"><div class="tv-eyebrow">Total estimado</div><div class="tv-stat-val">${tvEur(guiaBudgetTotal())}</div><div class="tv-small">para os dois</div></div>
+      <div class="tv-stat"><div class="tv-eyebrow">Total estimado</div><div class="tv-stat-val">${tvMoney(guiaBudgetTotal())}</div><div class="tv-small">para os dois</div></div>
     </div>
     <div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:10px">Roteiro</div>
       ${['sev','mad','bcn'].map(k => `<div class="g-it" data-act="g-tab" data-v="${k}"><div class="g-th g-th-ic"><i class="ti ti-map-pin" aria-hidden="true"></i></div>
@@ -2964,14 +2978,14 @@ function guiaDetail(t, parts){
     ['tras','Traslados','Ônibus, trens e voos'],
     ['rec','Hospedagens','Todas as opções'], // 23/12/2026: antes "Recomendação" (só tinha hospedagens)
     ['docs','Documentos', (() => { const n = GUIA_DATA.TR.filter((l, i) => guiaLegConfirmed(i)).length + GUIA_DATA.stay.filter(x => guiaStayConfirmed(x.id)).length; return n ? n + ' confirmado' + (n > 1 ? 's' : '') : 'Passagens e reservas'; })()],
-    ['gastos','Gastos', tvEur(spent) + ' lançados'],
+    ['gastos','Gastos', tvBrl(spent) + ' lançados'],
   ];
   // A ficha antiga diz "Datas a definir"; no guia as datas já estão fechadas.
   let html = parts.cover.replace('Datas a definir', '02 a 16/01/2027');
   html += `<div class="g-tiles" role="tablist">${tabs.map(([k,l,s]) =>
     `<button class="g-tile ${guiaUI.tab===k?'on':''}" role="tab" aria-selected="${guiaUI.tab===k}" data-act="g-tab" data-v="${k}"><b>${l}</b><span>${s}</span></button>`).join('')}</div>`;
   const bud = guiaBudgetTotal();
-  html += `<div class="g-pick"><b>Orçamento ${tvEur(bud)}</b><span>gasto até agora ${tvEur(spent)} (${Math.round(spent/bud*100)}%)</span></div>`;
+  html += `<div class="g-pick"><b>Orçamento ${tvMoneyIn(bud)}</b><span>gasto até agora ${tvMoneyIn(spent)} (${Math.round(spent/bud*100)}%)</span></div>`;
   if(!guiaCanEdit()) html += `<div class="tv-warn">Sem conexão. Dá para consultar o guia, mas marcar, escrever e lançar gastos só volta quando a internet voltar.</div>`;
   const tab = guiaUI.tab;
   if(tab === 'geral') html += guiaOverview() + guiaRestFiltered(parts.rest);
@@ -3053,8 +3067,8 @@ function guiaCity(t, city){
     ${exps.map(e => { const c = TV_CATS[e.cat] || TV_CATS.outros; return `<div class="tv-exp" data-act="${tripsLoaded?'edit-exp':''}" data-eid="${e.id}">
       <div class="tv-ic" style="background:${c.bg};color:${c.fg}"><i class="ti ${c.icon}" aria-hidden="true"></i></div>
       <div class="tv-exp-main">${escapeHtml(e.desc || c.label)}<div class="tv-small">${c.label}</div></div>
-      <div class="tv-exp-val">${tvEur(e.value)}</div></div>`; }).join('')}
-    ${exps.length ? `<div class="g-sum"><span>Total do dia</span><b>${tvEur(tot)}</b></div>` : ''}
+      <div class="tv-exp-val">${tvMoney(e.value)}</div></div>`; }).join('')}
+    ${exps.length ? `<div class="g-sum"><span>Total do dia</span><b>${tvMoney(tot)}</b></div>` : ''}
     ${tripsLoaded ? `<button class="tv-btn-dark" data-act="g-exp" data-v="${d.iso}"><i class="ti ti-plus" aria-hidden="true"></i> Lançar gasto neste dia</button>` : ''}
   </div>`;
 
@@ -3226,7 +3240,7 @@ function guiaBudget(t){
   const totEst = CATS.reduce((a,c) => a + c.est, 0);
   const totSp = exps.reduce((a,e) => a + (Number(e.value)||0), 0);
   let html = `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:8px">Por categoria · previsto x gasto</div>
-    <div class="g-btot"><div><span>Previsto</span><b>${tvEur(totEst)}</b></div><div><span>Gasto</span><b>${tvEur(totSp)}</b></div><div><span>${totSp > totEst ? 'Passou' : 'Falta'}</span><b class="${totSp > totEst ? 'g-red' : ''}">${tvEur(Math.abs(totEst - totSp))}</b></div></div>`;
+    ${tvRateLine()}<div class="g-btot"><div><span>Previsto</span><b>${tvMoney(totEst)}</b></div><div><span>Gasto</span><b>${tvMoney(totSp)}</b></div><div><span>${totSp > totEst ? 'Passou' : 'Falta'}</span><b class="${totSp > totEst ? 'g-red' : ''}">${tvMoney(Math.abs(totEst - totSp))}</b></div></div>`;
   CATS.forEach(b => {
     const c = TV_CATS[b.cat] || TV_CATS.outros;
     const sp = byCat(b.cat);
@@ -3236,13 +3250,13 @@ function guiaBudget(t){
     html += `<details class="g-cat">
       <summary><div class="tv-ic" style="background:${c.bg};color:${c.fg}"><i class="ti ${c.icon}" aria-hidden="true"></i></div>
         <div class="g-cat-main"><div class="g-it-name">${c.label}</div>
-          <div class="tv-small">Previsto ${b.est ? tvEur(b.est) : '—'} · Gasto ${tvEur(sp)}${b.est ? ` · ${over ? 'passou ' : 'falta '}${tvEur(Math.abs(b.est - sp))}` : ''}</div>
+          <div class="tv-small">Previsto ${b.est ? tvMoneyIn(b.est) : '—'} · Gasto ${tvMoneyIn(sp)}${b.est ? ` · ${over ? 'passou ' : 'falta '}${tvMoneyIn(Math.abs(b.est - sp))}` : ''}</div>
           <div class="g-bar"><i class="${over ? 'over' : ''}" style="width:${pct}%"></i></div></div>
         <i class="ti ti-chevron-down g-chev" aria-hidden="true"></i></summary>
       ${b.items.map(it => {
         const done = exps.filter(e => e.cat === b.cat && e.desc === it.n);
         const dv = done.reduce((a,e) => a + (Number(e.value)||0), 0);
-        return `<div class="g-brow"><div><div>${escapeHtml(it.n)}</div><div class="tv-small">${it.info ? escapeHtml(it.info) + ' · ' : ''}Previsto ${tvEur(it.v)}${done.length ? ` · <span class="g-ok">gasto ${tvEur(dv)}</span>` : ''}</div></div>
+        return `<div class="g-brow"><div><div>${escapeHtml(it.n)}</div><div class="tv-small">${it.info ? escapeHtml(it.info) + ' · ' : ''}Previsto ${tvMoneyIn(it.v)}${done.length ? ` · <span class="g-ok">gasto ${tvMoneyIn(dv)}</span>` : ''}</div></div>
           ${tripsLoaded && (!done.length || it.open) ? `<button class="tv-mini" data-act="g-blanc" data-cat="${b.cat}" data-n="${escapeHtml(it.n)}" data-v="${it.open ? '' : it.v}" data-d="${it.d || ''}">Lançar</button>` : (done.length ? '<span class="g-ok">✓ lançado</span>' : '')}</div>`;
       }).join('')}
       ${!b.items.length ? '<div class="tv-small" style="padding:6px 0">Sem valor previsto. Os gastos lançados aqui entram no total.</div>' : ''}
@@ -3328,7 +3342,7 @@ function guiaDetailsHtml(p){
     }
   }
   h += `<div class="g-lb">Gasto</div>`;
-  h += exps.length ? exps.map(e => `<div class="g-detrow" data-gp="${tripsLoaded ? 'exp-edit' : ''}" data-eid="${e.id}" style="cursor:pointer"><div><span class="g-ok">✓ Lançado</span> · ${escapeHtml(e.desc)}<div class="tv-small">${(TV_CATS[e.cat]||TV_CATS.outros).label}${e.date ? ' · ' + e.date.split('-').reverse().join('/') : ''}${(e.files||[]).length ? ' · ' + e.files.length + ' anexo(s)' : ''}</div></div><b>${tvEur(e.value)}</b></div>`).join('')
+  h += exps.length ? exps.map(e => `<div class="g-detrow" data-gp="${tripsLoaded ? 'exp-edit' : ''}" data-eid="${e.id}" style="cursor:pointer"><div><span class="g-ok">✓ Lançado</span> · ${escapeHtml(e.desc)}<div class="tv-small">${(TV_CATS[e.cat]||TV_CATS.outros).label}${e.date ? ' · ' + e.date.split('-').reverse().join('/') : ''}${(e.files||[]).length ? ' · ' + e.files.length + ' anexo(s)' : ''}</div></div><b>${tvMoney(e.value)}</b></div>`).join('')
     : '<div class="tv-small">Nenhum gasto lançado para este item.</div>';
   if(tripsLoaded) h += `<button class="g-btn-sun" style="width:100%;margin-top:8px" data-gp="exp">${exps.length ? '+ Lançar outro gasto' : 'Lançar gasto'}</button>`;
   h += `<div class="g-lb">Anexos (passagem, reserva, recibo)</div>` + anexoBlock(guia.files[key], 'gp', ed);
@@ -3929,7 +3943,7 @@ function portoOverview(t){
   const spent = tvSpent(t);
   return `<div class="tv-stats">
       <div class="tv-stat"><div class="tv-eyebrow">Duração</div><div class="tv-stat-val">5 noites</div><div class="tv-small">29/10 a 03/11/2026</div></div>
-      <div class="tv-stat"><div class="tv-eyebrow">Total gasto</div><div class="tv-stat-val">${tvEur(spent)}</div><div class="tv-small">para os dois</div></div>
+      <div class="tv-stat"><div class="tv-eyebrow">Total gasto</div><div class="tv-stat-val">${tvMoney(spent)}</div><div class="tv-small">para os dois</div></div>
     </div>
     <div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:10px">Os dias</div>
       ${GUIA_DAYS.porto.map(d => `<div class="g-it" data-act="g-pday" data-v="${d.iso}">
@@ -3942,16 +3956,16 @@ function portoBudget(t){
   const exps = t.expenses || [];
   const tot = exps.reduce((a,e) => a + (Number(e.value)||0), 0);
   let html = `<div class="tv-sec"><div class="tv-eyebrow" style="margin-bottom:8px">Por categoria</div>
-    <div class="g-btot" style="grid-template-columns:1fr 1fr"><div><span>Total gasto</span><b>${tvEur(tot)}</b></div><div><span>Por pessoa</span><b>${tvEur(tot/2)}</b></div></div>`;
+    ${tvRateLine()}<div class="g-btot" style="grid-template-columns:1fr 1fr"><div><span>Total gasto</span><b>${tvMoney(tot)}</b></div><div><span>Por pessoa</span><b>${tvMoney(tot/2)}</b></div></div>`;
   TV_CAT_ORDER.forEach(c => {
     const list = exps.filter(e => e.cat === c);
     if(!list.length) return;
     const sp = list.reduce((a,e) => a + (Number(e.value)||0), 0);
     const cc = TV_CATS[c];
     html += `<details class="g-cat"><summary><div class="tv-ic" style="background:${cc.bg};color:${cc.fg}"><i class="ti ${cc.icon}" aria-hidden="true"></i></div>
-      <div class="g-cat-main"><div class="g-it-name">${cc.label}</div><div class="tv-small">${list.length} ${list.length === 1 ? 'gasto' : 'gastos'} · ${tvEur(sp)} · ${Math.round(sp/tot*100)}% do total</div>
+      <div class="g-cat-main"><div class="g-it-name">${cc.label}</div><div class="tv-small">${list.length} ${list.length === 1 ? 'gasto' : 'gastos'} · ${tvMoneyIn(sp)} · ${Math.round(sp/tot*100)}% do total</div>
       <div class="g-bar"><i style="width:${Math.round(sp/tot*100)}%"></i></div></div><i class="ti ti-chevron-down g-chev" aria-hidden="true"></i></summary>
-      ${list.map(e => `<div class="g-brow" data-act="${tripsLoaded ? 'edit-exp' : ''}" data-eid="${e.id}" style="cursor:pointer"><div><div>${escapeHtml(e.desc || cc.label)}</div><div class="tv-small">${e.date ? e.date.split('-').reverse().slice(0,2).join('/') : 'sem data'}${(e.files||[]).length ? ' · ' + e.files.length + ' anexo(s)' : ''}</div></div><b>${tvEur(e.value)}</b></div>`).join('')}
+      ${list.map(e => `<div class="g-brow" data-act="${tripsLoaded ? 'edit-exp' : ''}" data-eid="${e.id}" style="cursor:pointer"><div><div>${escapeHtml(e.desc || cc.label)}</div><div class="tv-small">${e.date ? e.date.split('-').reverse().slice(0,2).join('/') : 'sem data'}${(e.files||[]).length ? ' · ' + e.files.length + ' anexo(s)' : ''}</div></div><b>${tvMoney(e.value)}</b></div>`).join('')}
     </details>`;
   });
   html += `</div>`;
@@ -3968,7 +3982,7 @@ function portoBudget(t){
 }
 function portoDetail(t, parts){
   const spent = tvSpent(t);
-  const tabs = [['geral','Visão geral','Resumo e checklist'],['porto','Dia a dia','29/10 a 03/11'],['gastos','Gastos', tvEur(spent) + ' no total']];
+  const tabs = [['geral','Visão geral','Resumo e checklist'],['porto','Dia a dia','29/10 a 03/11'],['gastos','Gastos', tvBrl(spent) + ' no total']];
   let html = parts.cover.replace('Datas a definir', '29/10 a 03/11/2026');
   html += `<div class="g-tiles g-tiles3" role="tablist">${tabs.map(([k,l,s]) =>
     `<button class="g-tile ${guiaUI.tab===k?'on':''}" role="tab" aria-selected="${guiaUI.tab===k}" data-act="g-tab" data-v="${k}"><b>${l}</b><span>${s}</span></button>`).join('')}</div>`;
