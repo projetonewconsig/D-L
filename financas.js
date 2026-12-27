@@ -20,7 +20,7 @@
 
   // ---------- estado ----------
   let cli = null, sessao = null, dados = null, rev = 0;
-  let ui = {tela:'hub', mes:null, cat:null, form:null, erro:'', aviso:'', ocupado:false, apagar:false};
+  let ui = {tela:'hub', mes:null, dim:'cat', cat:null, form:null, erro:'', aviso:'', ocupado:false, apagar:false};
   const CTRL_KEY = 'dl-fin-ctrl';
   let ctrl = {modo:'P', meses:72, valor:1300, extra:0, ini:1, fgts:true, mens:false, fixo:null, ref:null};
   try{ ctrl = {...ctrl, ...JSON.parse(localStorage.getItem(CTRL_KEY) || '{}')}; }catch(e){}
@@ -46,6 +46,7 @@
 
   // ---------- entradas e saídas ----------
   const ativo = (i, m) => i.de <= m && (!i.ate || m <= i.ate);
+  const nomeMeio = m => !m ? 'Sem cartão informado' : m === 'Débito' ? 'Débito em conta' : m;
   const ehSaida = i => i.tipo === 'fixa' || i.tipo === 'parcela' || i.tipo === 'gasto';
   const total = (m, f) => dados.itens.reduce((a, i) => a + (ativo(i, m) && f(i) ? i.valor : 0), 0);
   function resumo(m){
@@ -147,17 +148,19 @@
   function telaES(){
     const L = meses(); if(!L.includes(ui.mes)) ui.mes = mesPadrao();
     const m = ui.mes, a = resumo(m), R = L.map(resumo), mx = Math.max(1, ...R.map(x => Math.max(x.entra, x.sai)));
-    const nomes = [...new Set(dados.itens.filter(ehSaida).map(i => i.cat))];
-    const val = (c, q) => total(q, i => ehSaida(i) && i.cat === c);
+    // 27/12/2026 (pedido da Lari): o mesmo gráfico pode ser visto por categoria ou por cartão/débito em conta
+    const porMeio = ui.dim === 'meio', chave = i => porMeio ? nomeMeio(i.meio) : i.cat;
+    const nomes = [...new Set(dados.itens.filter(ehSaida).map(chave))];
+    const val = (c, q) => total(q, i => ehSaida(i) && chave(i) === c);
     const C = nomes.map(c => [c, val(c, m)]).filter(c => c[1] > 0).sort((x, y) => y[1] - x[1]);
     // 27/12/2026 (pedido da Lari): cada lançamento aparece como na planilha, um por linha, com cartão, data, parcela e centavos.
     const nParc = i => i.n && i.tot ? i.n + (+m.slice(0, 4) - +i.de.slice(0, 4))*12 + (+m.slice(5) - +i.de.slice(5)) : null;
     const linha = i => { const k = i.tipo === 'parcela' ? nParc(i) : null, ate = i.tipo === 'parcela' && i.ate ? 'até ' + nomeMes(i.ate) + (i.ate.slice(0, 4) !== m.slice(0, 4) ? ' de ' + i.ate.slice(0, 4) : '') : '';
-      return `<button class="fx-row" data-f="editar" data-v="${esc(i.id)}"><span>${esc(i.nome)}${k ? ` ${k}/${i.tot}` : ''}<small>${[i.meio, i.data, ate, i.st, i.nota].filter(Boolean).map(esc).join(' · ')}</small></span><strong>${rc(i.valor)}</strong></button>`; };
-    // Dentro da categoria: separa por subcategoria quando houver, na ordem da planilha
-    const lista = c => { const l = dados.itens.filter(i => ehSaida(i) && i.cat === c && ativo(i, m)), subs = [...new Set(l.map(i => i.sub || ''))].sort((x, y) => (x === '') - (y === ''));
-      return subs.map(b => { const g = l.filter(i => (i.sub || '') === b); return (subs.length > 1 || b ? `<div class="fx-sub"><span>${esc(b || 'Outros')}</span><strong>${rc(g.reduce((t, i) => t + i.valor, 0))}</strong></div>` : '') + g.map(linha).join(''); }).join(''); };
-    const saidas = dados.itens.filter(i => ehSaida(i) && ativo(i, m)), meios = {}; saidas.forEach(i => { const k = i.meio || 'Sem cartão informado'; meios[k] = (meios[k] || 0) + i.valor; });
+      return `<button class="fx-row" data-f="editar" data-v="${esc(i.id)}"><span>${esc(i.nome)}${k ? ` ${k}/${i.tot}` : ''}<small>${[porMeio ? i.sub : i.meio && nomeMeio(i.meio), i.data, ate, i.st, i.nota].filter(Boolean).map(esc).join(' · ')}</small></span><strong>${rc(i.valor)}</strong></button>`; };
+    // Dentro da categoria: separa por subcategoria. Dentro do cartão: separa por categoria. Sempre na ordem da planilha.
+    const grupo = i => porMeio ? i.cat : i.sub || '';
+    const lista = c => { const l = dados.itens.filter(i => ehSaida(i) && chave(i) === c && ativo(i, m)), subs = [...new Set(l.map(grupo))].sort((x, y) => (x === '') - (y === ''));
+      return subs.map(b => { const g = l.filter(i => grupo(i) === b); return (subs.length > 1 || b ? `<div class="fx-sub"><span>${esc(b || 'Outros')}</span><strong>${rc(g.reduce((t, i) => t + i.valor, 0))}</strong></div>` : '') + g.map(linha).join(''); }).join(''); };
     const sec = (t, tipo) => { const l = dados.itens.filter(i => i.tipo === tipo && ativo(i, m)).sort((x, y) => y.valor - x.valor); return `<div class="fx-sh"><h3>${t}</h3><strong>${r(l.reduce((s, i) => s + i.valor, 0))}</strong></div>${l.map(linha).join('') || '<p class="fx-p">Nada neste mês.</p>'}<button class="fx-link" data-f="novo" data-v="${tipo}">+ Adicionar</button>`; };
     const fins = {}; dados.itens.filter(i => i.tipo === 'parcela' && i.ate >= m).forEach(i => (fins[i.ate] = fins[i.ate] || []).push(i));
     return `${volta('hub', 'Finanças')}<h2 class="fx-h1">Entradas e saídas</h2>${aviso()}
@@ -166,11 +169,10 @@
       <h3>Mês a mês</h3><p class="fx-p">Toque em um mês. Em R$ mil.</p>
       <div class="fx-bars">${L.map((q, i) => `<button data-f="mes" data-v="${q}" aria-pressed="${q === m}" aria-label="${nomeMes(q)}: entra ${r(R[i].entra)}, sai ${r(R[i].sai)}"><span class="fx-pair"><i style="height:${R[i].entra/mx*100}%"></i><i class="s" style="height:${R[i].sai/mx*100}%"></i></span><b>${kk(R[i].sai)}</b>${nomeMes(q).slice(0, 3)}</button>`).join('')}</div>
       <p class="fx-leg"><span><i></i>Entra</span><span><i class="s"></i>Sai ou já comprometido (número)</span></p>
-      <h3>Por categoria em ${nomeMes(m)}</h3><p class="fx-p">Porcentagem do que entra no mês${a.saldo ? ', sem o saldo inicial' : ''}. Toque para ver os outros meses.</p>
+      <h3>${porMeio ? 'Por cartão e débito' : 'Por categoria'} em ${nomeMes(m)}</h3><div class="fx-seg" role="group" aria-label="Ver os gastos por"><button data-f="dim" data-v="cat" aria-pressed="${!porMeio}">Categoria</button><button data-f="dim" data-v="meio" aria-pressed="${porMeio}">Cartão e débito</button></div><p class="fx-p">Porcentagem do que entra no mês${a.saldo ? ', sem o saldo inicial' : ''}. Toque para ver os outros meses.</p>
       ${C.map(([c, v]) => { const on = ui.cat === c, serie = L.map(q => val(c, q)), t = Math.max(1, ...serie), pct = a.renda ? v/a.renda : 0;
         return `<div class="fx-cat"><button data-f="cat" data-v="${esc(c)}" aria-expanded="${on}"><span class="fx-cl"><b>${esc(c)}</b><span><strong>${r(v)}</strong> <small>${pct < .01 ? 'menos de 1%' : Math.round(pct*100) + '%'}</small></span></span><span class="fx-tr"><i class="${on ? 'on' : ''}" style="width:${Math.max(1, v/C[0][1]*100)}%"></i></span></button>
           ${on ? `<div class="fx-det"><div class="fx-mini">${serie.map((x, i) => `<span><b>${x >= 1000 ? kk(x) + ' mil' : Math.round(x)}</b><i style="height:${Math.max(2, x/t*46)}px"></i>${nomeMes(L[i]).slice(0, 3)}</span>`).join('')}</div>${lista(c)}</div>` : ''}</div>`; }).join('') || '<p class="fx-p">Nada lançado neste mês.</p>'}
-      <h3>Por cartão ou conta</h3>${Object.keys(meios).sort((x, y) => meios[y] - meios[x]).map(k => `<div class="fx-row"><span>${esc(k)}</span><strong>${rc(meios[k])}</strong></div>`).join('') || '<p class="fx-p">Nada neste mês.</p>'}
       ${sec('Entradas', 'entrada')}${sec('Contas de todo mês', 'fixa')}${sec('Parcelas', 'parcela')}
       <button class="fx-sun" data-f="novo" data-v="gasto">Lançar gasto de ${nomeMes(m)}</button>
       <h3>Quando as parcelas acabam</h3>${Object.keys(fins).sort().map(q => `<div class="fx-fim"><strong>${cap(nomeMes(q))}<small>${q.slice(0, 4)}</small></strong><span>${fins[q].map(i => esc(i.nome)).join('; ')}<em>Libera ${r(fins[q].reduce((s, i) => s + i.valor, 0))} por mês</em></span></div>`).join('') || '<p class="fx-p">Nenhuma parcela em aberto.</p>'}`;
@@ -248,6 +250,7 @@
       if(f === 'recarregar') return carregar();
       if(f === 'sair'){ try{ await cliente().auth.signOut({scope:'local'}); }catch(x){} sessao = dados = null; ui.tela = 'hub'; ui.erro = ''; ui.tentou = true; }
       else if(f === 'mes') ui.mes = v;
+      else if(f === 'dim'){ ui.dim = v; ui.cat = null; }
       else if(f === 'cat') ui.cat = ui.cat === v ? null : v;
       else if(f === 'novo' || f === 'editar'){
         const i = dados.itens.find(x => x.id === v), m = ui.mes;
@@ -355,7 +358,7 @@
   .fx-form{display:flex;flex-direction:column;gap:14px;margin-top:12px}.fx-form label{font-size:14px;color:#5b6378}
   .fx-form input,.fx-form select{display:block;width:100%;height:48px;margin-top:4px;border:1px solid #5b6378;border-radius:10px;padding:0 12px;font:400 16px Inter,sans-serif;color:#141a2e;background:#fff}
   .fx-sun{display:block;width:100%;min-height:50px;margin-top:8px;border:0;border-radius:14px;background:#f4b400;font-weight:700!important;font-size:15.5px!important}.fx-sun:disabled{opacity:.6}
-  .fx-seg{display:flex;gap:8px;flex-wrap:wrap}.fx-seg button{border:1px solid #142a78;border-radius:99px;min-height:44px;padding:0 16px;background:#fff;color:#142a78!important;font-weight:600!important;font-size:14px!important}.fx-seg [aria-pressed=true]{background:#142a78;color:#fff!important}
+  .fx-seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}.fx-seg button{border:1px solid #142a78;border-radius:99px;min-height:44px;padding:0 16px;background:#fff;color:#142a78!important;font-weight:600!important;font-size:14px!important}.fx-seg [aria-pressed=true]{background:#142a78;color:#fff!important}
   .fx-sl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:16px}.fx-sl strong{font:700 18px Outfit,Inter,sans-serif}
   #finView input[type=range]{width:100%;height:44px;margin:0;accent-color:#1f3fa8}
   .fx-rg{display:grid;grid-template-columns:44px 1fr 44px;gap:12px;align-items:center}.fx-rg button{height:44px;border:0;border-radius:12px;background:#e8edfb;color:#1f3fa8!important;font:700 22px Outfit,sans-serif!important}
