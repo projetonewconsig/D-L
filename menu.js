@@ -43,12 +43,13 @@
   function inicio(){
     const d = new Date(), v = proximasViagens(), p = pendentes(), datas = p.filter(x => x.iso && x.iso >= hoje()), fin = window.finResumo ? window.finResumo() : null;
     const card = (tab, nome, info, corpo) => `<section class="hm-c"><button class="hm-t" data-hm="ir" data-v="${tab}"><b>${nome}</b><span>${info} ›</span></button><div class="hm-b">${corpo}</div></section>`;
-    const viagem = v.length ? `<section class="hm-c">${tvCoverSvg(v[0].t.cover, 96)}<button class="hm-t" data-hm="viagem" data-v="${escapeHtml(v[0].t.id)}"><b>${escapeHtml(v[0].nome)}</b><span class="sun">${falta(v[0].de)}</span></button>
-        <div class="hm-b"><p>${cap(periodo(v[0]))}</p>${v[0].esp ? `<div class="hm-ct">${['sev', 'mad', 'bcn'].map(k => `<span><b>${GUIA_CITY[k].name}</b>${GUIA_CITY[k].range}</span>`).join('')}</div>` : ''}</div></section>`
+    // 27/12/2026 (pedido da Lari): a capa inteira abre a viagem, e cada cidade abre direto na cidade
+    const viagem = v.length ? `<section class="hm-c"><button class="hm-v" data-hm="viagem" data-v="${escapeHtml(v[0].t.id)}">${tvCoverSvg(v[0].t.cover, 96)}<span class="hm-t"><b>${escapeHtml(v[0].nome)}</b><span class="sun">${falta(v[0].de)}</span></span><span class="hm-vp">${cap(periodo(v[0]))}<b>Abrir ›</b></span></button>
+        ${v[0].esp ? `<div class="hm-ct">${['sev', 'mad', 'bcn'].map(k => `<button data-hm="cidade" data-id="${escapeHtml(v[0].t.id)}" data-v="${k}"><b>${GUIA_CITY[k].name} ›</b>${GUIA_CITY[k].range}</button>`).join('')}</div>` : ''}</section>`
       : card('trips', 'Viagens', 'Planejar', `<p>${tripsLoaded ? 'Nenhuma viagem marcada. Que tal a próxima?' : 'As viagens aparecem quando a internet voltar.'}</p>`);
-    const tarefas = card('cat', 'Para fazer', p.length ? `${p.length} ${p.length === 1 ? 'tarefa' : 'tarefas'}` : 'Adicionar', p.length ? p.slice(0, 4).map(x => `<div class="hm-r"><button data-hm="feita" data-v="${escapeHtml(x.id)}" aria-label="Marcar como feita: ${escapeHtml(x.txt)}"><i></i></button><span>${escapeHtml(x.txt)}<small>${escapeHtml(quando(x))}</small></span></div>`).join('') : '<p>Tudo em dia. Nada pendente.</p>');
-    const ag = [...v.slice(1).map(x => ({iso:x.de, txt:x.nome, q:periodo(x)})), ...datas.map(x => ({iso:x.iso, txt:x.txt, q:falta(x.iso)}))].sort((a, b) => a.iso.localeCompare(b.iso)).slice(0, 4);
-    const agenda = card('crono', 'Próximas datas', 'Cronograma', ag.length ? ag.map(x => `<div class="hm-e"><b>${curto(x.iso)}</b><span>${escapeHtml(x.txt)}<small>${x.q}</small></span></div>`).join('') : `<p>${v.length ? 'Fora a viagem, nada' : 'Nada'} com data marcada.</p>`);
+    const tarefas = card('cat', 'Para fazer', p.length ? `${p.length} ${p.length === 1 ? 'tarefa' : 'tarefas'}` : 'Adicionar', p.length ? p.slice(0, 4).map(x => `<div class="hm-r"><button data-hm="feita" data-v="${escapeHtml(x.id)}" aria-label="Marcar como feita: ${escapeHtml(x.txt)}"><i></i></button><button class="hm-x" data-hm="ir" data-v="cat">${escapeHtml(x.txt)}<small>${escapeHtml(quando(x))}</small></button></div>`).join('') : '<p>Tudo em dia. Nada pendente.</p>');
+    const ag = [...v.slice(1).map(x => ({iso:x.de, txt:x.nome, q:periodo(x), id:x.t.id})), ...datas.map(x => ({iso:x.iso, txt:x.txt, q:falta(x.iso)}))].sort((a, b) => a.iso.localeCompare(b.iso)).slice(0, 4);
+    const agenda = card('crono', 'Próximas datas', 'Cronograma', ag.length ? ag.map(x => `<button class="hm-e" ${x.id ? `data-hm="viagem" data-v="${escapeHtml(x.id)}"` : 'data-hm="ir" data-v="crono"'}><b>${curto(x.iso)}</b><span>${escapeHtml(x.txt)}<small>${x.q}</small></span></button>`).join('') : `<p>${v.length ? 'Fora a viagem, nada' : 'Nada'} com data marcada.</p>`);
     const oc = 'R$\u00a0••••';
     const financas = card('fin', 'Finanças', fin ? 'Abrir' : 'Entrar', fin
       ? `<button class="hm-f" data-hm="fin" data-v="es"><span>${cap(fin.mes)}<small>${fin.livre < 0 ? 'Falta' : 'Sobra'}${fin.fechado ? ' no fim do mês' : ' antes dos gastos do dia a dia'}</small></span><strong>${ver ? real(Math.abs(fin.livre)) : oc}</strong></button>
@@ -83,7 +84,7 @@
     if(tela && window.finAbrir) window.finAbrir(tela);
     window.scrollTo({top:0}); $('menuBtn').focus({preventScroll:true});
   }
-  function abreViagem(id){ ir('trips'); tripsUI.view = 'detail'; tripsUI.id = id; tripsUI.showAllExp = false; renderTripsView(); window.scrollTo({top:0}); }
+  function abreViagem(id, cidade){ ir('trips'); guiaUI.trip = id; guiaUI.tab = cidade || 'geral'; guiaUI.panel = null; tripsUI.view = 'detail'; tripsUI.id = id; tripsUI.showAllExp = false; renderTripsView(); window.scrollTo({top:0}); }
 
   // Chamado no fim do render() do index.html
   window.pvAtualiza = function(){
@@ -107,6 +108,7 @@
     const {hm, v} = b.dataset;
     if(hm === 'ir') ir(v);
     else if(hm === 'viagem') abreViagem(v);
+    else if(hm === 'cidade') abreViagem(b.dataset.id, v);
     else if(hm === 'feita') toggle(v);
     else if(hm === 'fin') ir('fin', v);
     else if(hm === 'ver'){ ver = !ver; try{ localStorage.setItem(VER, ver ? '1' : '0'); }catch(x){} window.pvAtualiza(); }
