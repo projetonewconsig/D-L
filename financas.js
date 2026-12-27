@@ -150,7 +150,14 @@
     const nomes = [...new Set(dados.itens.filter(ehSaida).map(i => i.cat))];
     const val = (c, q) => total(q, i => ehSaida(i) && i.cat === c);
     const C = nomes.map(c => [c, val(c, m)]).filter(c => c[1] > 0).sort((x, y) => y[1] - x[1]);
-    const linha = i => `<button class="fx-row" data-f="editar" data-v="${esc(i.id)}"><span>${esc(i.nome)}<small>${i.tipo === 'parcela' ? 'até ' + nomeMes(i.ate) + (i.ate.slice(0, 4) !== m.slice(0, 4) ? ' de ' + i.ate.slice(0, 4) : '') : esc(i.nota || '')}</small></span><strong>${r(i.valor)}</strong></button>`;
+    // 27/12/2026 (pedido da Lari): cada lançamento aparece como na planilha, um por linha, com cartão, data, parcela e centavos.
+    const nParc = i => i.n && i.tot ? i.n + (+m.slice(0, 4) - +i.de.slice(0, 4))*12 + (+m.slice(5) - +i.de.slice(5)) : null;
+    const linha = i => { const k = i.tipo === 'parcela' ? nParc(i) : null, ate = i.tipo === 'parcela' && i.ate ? 'até ' + nomeMes(i.ate) + (i.ate.slice(0, 4) !== m.slice(0, 4) ? ' de ' + i.ate.slice(0, 4) : '') : '';
+      return `<button class="fx-row" data-f="editar" data-v="${esc(i.id)}"><span>${esc(i.nome)}${k ? ` ${k}/${i.tot}` : ''}<small>${[i.meio, i.data, ate, i.st, i.nota].filter(Boolean).map(esc).join(' · ')}</small></span><strong>${rc(i.valor)}</strong></button>`; };
+    // Dentro da categoria: separa por subcategoria quando houver, na ordem da planilha
+    const lista = c => { const l = dados.itens.filter(i => ehSaida(i) && i.cat === c && ativo(i, m)), subs = [...new Set(l.map(i => i.sub || ''))].sort((x, y) => (x === '') - (y === ''));
+      return subs.map(b => { const g = l.filter(i => (i.sub || '') === b); return (subs.length > 1 || b ? `<div class="fx-sub"><span>${esc(b || 'Outros')}</span><strong>${rc(g.reduce((t, i) => t + i.valor, 0))}</strong></div>` : '') + g.map(linha).join(''); }).join(''); };
+    const saidas = dados.itens.filter(i => ehSaida(i) && ativo(i, m)), meios = {}; saidas.forEach(i => { const k = i.meio || 'Sem cartão informado'; meios[k] = (meios[k] || 0) + i.valor; });
     const sec = (t, tipo) => { const l = dados.itens.filter(i => i.tipo === tipo && ativo(i, m)).sort((x, y) => y.valor - x.valor); return `<div class="fx-sh"><h3>${t}</h3><strong>${r(l.reduce((s, i) => s + i.valor, 0))}</strong></div>${l.map(linha).join('') || '<p class="fx-p">Nada neste mês.</p>'}<button class="fx-link" data-f="novo" data-v="${tipo}">+ Adicionar</button>`; };
     const fins = {}; dados.itens.filter(i => i.tipo === 'parcela' && i.ate >= m).forEach(i => (fins[i.ate] = fins[i.ate] || []).push(i));
     return `${volta('hub', 'Finanças')}<h2 class="fx-h1">Entradas e saídas</h2>${aviso()}
@@ -162,7 +169,8 @@
       <h3>Por categoria em ${nomeMes(m)}</h3><p class="fx-p">Porcentagem do que entra no mês${a.saldo ? ', sem o saldo inicial' : ''}. Toque para ver os outros meses.</p>
       ${C.map(([c, v]) => { const on = ui.cat === c, serie = L.map(q => val(c, q)), t = Math.max(1, ...serie), pct = a.renda ? v/a.renda : 0;
         return `<div class="fx-cat"><button data-f="cat" data-v="${esc(c)}" aria-expanded="${on}"><span class="fx-cl"><b>${esc(c)}</b><span><strong>${r(v)}</strong> <small>${pct < .01 ? 'menos de 1%' : Math.round(pct*100) + '%'}</small></span></span><span class="fx-tr"><i class="${on ? 'on' : ''}" style="width:${Math.max(1, v/C[0][1]*100)}%"></i></span></button>
-          ${on ? `<div class="fx-det"><div class="fx-mini">${serie.map((x, i) => `<span><b>${x >= 1000 ? kk(x) + ' mil' : Math.round(x)}</b><i style="height:${Math.max(2, x/t*46)}px"></i>${nomeMes(L[i]).slice(0, 3)}</span>`).join('')}</div>${dados.itens.filter(i => ehSaida(i) && i.cat === c && ativo(i, m)).sort((x, y) => y.valor - x.valor).map(linha).join('')}</div>` : ''}</div>`; }).join('') || '<p class="fx-p">Nada lançado neste mês.</p>'}
+          ${on ? `<div class="fx-det"><div class="fx-mini">${serie.map((x, i) => `<span><b>${x >= 1000 ? kk(x) + ' mil' : Math.round(x)}</b><i style="height:${Math.max(2, x/t*46)}px"></i>${nomeMes(L[i]).slice(0, 3)}</span>`).join('')}</div>${lista(c)}</div>` : ''}</div>`; }).join('') || '<p class="fx-p">Nada lançado neste mês.</p>'}
+      <h3>Por cartão ou conta</h3>${Object.keys(meios).sort((x, y) => meios[y] - meios[x]).map(k => `<div class="fx-row"><span>${esc(k)}</span><strong>${rc(meios[k])}</strong></div>`).join('') || '<p class="fx-p">Nada neste mês.</p>'}
       ${sec('Entradas', 'entrada')}${sec('Contas de todo mês', 'fixa')}${sec('Parcelas', 'parcela')}
       <button class="fx-sun" data-f="novo" data-v="gasto">Lançar gasto de ${nomeMes(m)}</button>
       <h3>Quando as parcelas acabam</h3>${Object.keys(fins).sort().map(q => `<div class="fx-fim"><strong>${cap(nomeMes(q))}<small>${q.slice(0, 4)}</small></strong><span>${fins[q].map(i => esc(i.nome)).join('; ')}<em>Libera ${r(fins[q].reduce((s, i) => s + i.valor, 0))} por mês</em></span></div>`).join('') || '<p class="fx-p">Nenhuma parcela em aberto.</p>'}`;
@@ -175,6 +183,7 @@
         <label>Tipo<select id="fxTipo">${Object.keys(TIPOS).map(t => `<option value="${t}" ${t === i.tipo ? 'selected' : ''}>${TIPOS[t]}</option>`).join('')}</select></label>
         <label>Descrição<input id="fxNome" value="${esc(i.nome)}" required maxlength="80"></label>
         ${saida ? `<label>Categoria<input id="fxCat" list="fxCats" value="${esc(i.cat)}" required maxlength="40"><datalist id="fxCats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>` : ''}
+        ${saida ? `<label>Subcategoria (opcional)<input id="fxSub" value="${esc(i.sub || '')}" maxlength="40"></label><label>Cartão ou conta (opcional)<input id="fxMeio" list="fxMeios" value="${esc(i.meio || '')}" maxlength="30"><datalist id="fxMeios">${[...new Set(dados.itens.map(x => x.meio).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>` : ''}
         <label>Valor${umMes ? '' : ' por mês'}<input id="fxValor" inputmode="decimal" value="${i.valor === '' ? '' : esc(String(i.valor).replace('.', ','))}" placeholder="0,00" required></label>
         <label>${umMes ? 'Mês' : 'Começa em'}<input id="fxDe" type="month" value="${esc(i.de)}" required></label>
         ${umMes ? '' : `<label>${i.tipo === 'parcela' ? 'Última parcela em' : 'Termina em (vazio = sem fim)'}<input id="fxAte" type="month" value="${esc(i.ate || '')}" ${i.tipo === 'parcela' ? 'required' : ''}></label>`}
@@ -225,7 +234,7 @@
   const limite = (v, a, b) => Math.min(b, Math.max(a, v));
   const mudaBarra = v => { solta(); if(ctrl.modo === 'P') ctrl.meses = limite(v, 12, 120); else ctrl.valor = limite(v, 0, 10000); };
   function lerForm(){
-    const i = ui.form; i.tipo = $('fxTipo').value; i.nome = $('fxNome').value; if($('fxCat')) i.cat = $('fxCat').value;
+    const i = ui.form; i.tipo = $('fxTipo').value; i.nome = $('fxNome').value; if($('fxCat')){ i.cat = $('fxCat').value; i.sub = $('fxSub').value.trim(); i.meio = $('fxMeio').value.trim(); }
     const v = num($('fxValor').value); i.valor = v == null ? '' : v; i.de = $('fxDe').value; if($('fxAte')) i.ate = $('fxAte').value;
   }
 
@@ -340,6 +349,7 @@
   .fx-det{background:#f4f6fc;border-radius:12px;padding:12px;margin-bottom:12px}
   .fx-mini{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;text-align:center;font-size:12.5px;color:#5b6378;margin-bottom:6px}.fx-mini b{display:block;font-weight:600;color:#141a2e;font-size:12px}.fx-mini i{display:block;margin:3px 4px;border-radius:4px 4px 0 0;background:#1f3fa8}
   .fx-sh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.fx-sh>strong{font:700 18px Outfit,Inter,sans-serif}.fx-t{align-items:center}
+  .fx-sub{display:flex;justify-content:space-between;gap:10px;padding:12px 0 6px;font-weight:600;font-size:13.5px;color:#1f3fa8}
   .fx-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;border:0;border-top:1px solid #dde2f0;background:none;text-align:left;padding:8px 0;font-size:14.5px!important}.fx-row small{display:block;font-size:13px;color:#5b6378}.fx-row strong{flex:none}
   .fx-fim{display:grid;grid-template-columns:88px 1fr;gap:10px;padding:10px 0;border-top:1px solid #dde2f0;font-size:14px}.fx-fim strong{font:700 16px Outfit,Inter,sans-serif;color:#1f3fa8}.fx-fim small{display:block;font:400 13px Inter,sans-serif;color:#5b6378}.fx-fim em{display:block;font-style:normal;font-weight:600;color:#1b6b41}
   .fx-form{display:flex;flex-direction:column;gap:14px;margin-top:12px}.fx-form label{font-size:14px;color:#5b6378}
