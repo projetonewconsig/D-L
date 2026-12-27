@@ -784,17 +784,32 @@
   #pvMenu{position:fixed;inset:0;z-index:90;background:rgba(20,26,46,.55);}
   #pvMenu nav{display:flex;flex-direction:column;width:min(330px,86vw);height:100%;box-sizing:border-box;overflow-y:auto;background:var(--deep);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));font-family:Inter,sans-serif;}
   #pvMenu .pv-top{justify-content:space-between;margin-bottom:12px;}
-  .pv-sec{border-top:1px solid var(--blue);}
-  .pv-h{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:60px;padding:0;border:0;background:none;color:#fff;text-align:left;cursor:pointer;}
+  .pv-h{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:60px;padding:0 12px;border:0;border-top:1px solid var(--blue);background:none;color:#fff;text-align:left;cursor:pointer;}
   .pv-h b{font:600 20px Outfit,Inter,sans-serif;}
-  .pv-h span{display:flex;align-items:center;gap:8px;font:400 13px Inter,sans-serif;color:#dbe3ff;}
-  .pv-h[aria-expanded=true] svg{transform:rotate(180deg);}
-  .pv-box{background:#fff;color:var(--ink);border-radius:14px;padding:4px 14px 12px;margin-bottom:14px;}
-  .pv-it{display:block;width:100%;padding:10px 0;border:0;border-bottom:1px solid var(--blue-line);background:none;color:inherit;text-align:left;font-family:Inter,sans-serif;}
-  button.pv-it{cursor:pointer;min-height:44px;}
-  .pv-it b{display:block;font-weight:600;font-size:14.5px;line-height:1.35;overflow-wrap:anywhere;}
-  .pv-it span{font-size:13px;color:var(--ink-soft);}
-  .pv-go{width:100%;min-height:46px;margin-top:12px;border:0;border-radius:12px;background:var(--sun);color:#141a2e;font:700 14.5px Inter,sans-serif;cursor:pointer;}
+  .pv-h span{font:400 13px Inter,sans-serif;color:#dbe3ff;}
+  .pv-h[aria-current]{background:var(--sun);color:#141a2e;border-radius:12px;border-color:transparent;}.pv-h[aria-current] span{color:#3a3200;}
+  /* Início: feed com o resumo de cada tela */
+  #homeView{font-family:Inter,sans-serif;font-size:15px;line-height:1.4;}
+  #homeView button{font-family:Inter,sans-serif;color:inherit;cursor:pointer;}
+  .hm-d{margin:2px 0 14px;font:600 26px/1.15 Outfit,Inter,sans-serif;}
+  .hm-c{border:1px solid var(--blue-line);border-radius:16px;overflow:hidden;background:#fff;margin-bottom:14px;}
+  .hm-c svg{display:block;}
+  .hm-t{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 14px;border:0;background:none;text-align:left;}
+  .hm-t b{font:600 19px/1.2 Outfit,Inter,sans-serif;}.hm-t span{flex:none;font-size:13.5px;font-weight:600;color:var(--blue);}
+  .hm-t .sun{background:var(--sun);color:#141a2e;border-radius:99px;padding:4px 11px;font-size:13px;}
+  .hm-b{padding:0 14px 12px;}.hm-b p{margin:0 0 6px;font-size:14px;color:var(--ink-soft);}
+  .hm-ct{display:flex;gap:4px;margin-top:8px;font-size:12.5px;color:#7e3a26;}.hm-ct span{flex:1;background:#f5e3dc;padding:6px 8px;border-radius:8px;}.hm-ct b{display:block;}
+  .hm-r{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px;align-items:center;min-height:50px;border-top:1px solid var(--blue-line);}
+  .hm-r>button{display:flex;align-items:center;width:44px;height:44px;padding:0;border:0;background:none;}.hm-r>button i{width:24px;height:24px;box-sizing:border-box;border:2px solid var(--blue);border-radius:7px;}
+  .hm-r small,.hm-e small{display:block;font-size:13px;color:var(--ink-soft);}.hm-r span{overflow-wrap:anywhere;padding:6px 0;}
+  .hm-e{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;align-items:center;min-height:48px;padding:6px 0;border-top:1px solid var(--blue-line);}.hm-e>b{font:700 15px/1.15 Outfit,Inter,sans-serif;color:var(--blue);}
+  .hm-f{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 0;border:0;border-top:1px solid var(--blue-line);background:none;text-align:left;}
+  .hm-f strong{font:700 17px Outfit,Inter,sans-serif;flex:none;}.hm-f small{display:block;font-size:13px;color:var(--ink-soft);}
+  .hm-l{min-height:44px;padding:0;border:0;background:none;color:var(--blue)!important;font-size:14px;font-weight:600;}
+  .pv-h3{margin:22px 0 10px;font:600 19px/1.2 Outfit,Inter,sans-serif;}
+  .pv-ag{margin-bottom:18px;}.pv-ag h3{margin:0 0 4px;font:600 18px/1.2 Outfit,Inter,sans-serif;}.pv-ag h3:not(:first-child){margin-top:16px;}
+  .pv-ag button.hm-e{width:100%;border-width:1px 0 0;border-style:solid;background:none;text-align:left;font-family:Inter,sans-serif;font-size:15px;color:inherit;cursor:pointer;}
+  #homeView button:focus-visible{outline:3px solid var(--sun);outline-offset:-3px;}
   #pvRodape{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding-top:16px;}
   #pvRodape .progress-caption{margin:0!important;font-size:12.5px;color:#dbe3ff;}
   #pvRodape button{min-height:44px;margin-left:auto;padding:0;border:0;background:none;color:#dbe3ff;font:600 14px Inter,sans-serif;cursor:pointer;}
@@ -858,6 +873,7 @@
     <label><input type="checkbox" id="hideDone"> Ocultar concluídos</label>
     <span id="viewCount"></span>
   </div>
+  <div id="homeView"></div>
   <div id="cronoView"></div>
   <div id="catView" style="display:none"></div>
   <div id="doneView" style="display:none"></div>
@@ -1175,6 +1191,17 @@ function sectionAllItems(sec){
 
 let syncStatus = 'loading'; // 'loading' | 'synced' | 'offline'
 
+// 27/12/2026 (pedido da Lari: "zerar o checklist"): marca como feitas, UMA vez, as tarefas originais da mudança
+// (set/out de 2026 e as listas de Checklists). As que o casal adicionou não são tocadas. Nada é apagado:
+// a lista do que foi marcado aqui fica em state._zerado para poder voltar atrás, e desmarcar em Concluídas também vale.
+function zerarMudanca(){
+  if(state._zerado) return;
+  const ids = [];
+  [...MONTHS_BASE, ...CATS].forEach(sec => sec.items.forEach((it, i) => { const id = itemId(sec.id, i); if(!state[id]){ state[id] = true; ids.push(id); } }));
+  state._zerado = ids;
+  persist();
+}
+
 async function loadState(){
   try{
     const { data, error } = await sb.from('app_data').select('key,value').in('key', ['state','customItems','overrides','trips','guia_espanha']);
@@ -1192,6 +1219,7 @@ async function loadState(){
     // Guia da Espanha (13/12/2026): marcações, diário e avaliações
     guia = guiaFix((data.find(r => r.key === 'guia_espanha') || {}).value);
     guiaLoaded = true;
+    zerarMudanca(); // tarefas da mudança vão para Concluídas (uma vez só)
     nazAutoApply(); // Nazaré: troca de nome, data e gastos (uma vez só)
     syncStatus = 'synced';
   }catch(e){
@@ -1203,7 +1231,7 @@ async function loadState(){
     tripsLoaded = false;
     syncStatus = 'offline';
   }
-  openSections = new Set([CATS[0].id]);
+  openSections = new Set([CATS[0].id, ...cronoSections().map(x => x.id)]);
   selectedSection = monthKeyFromDate(new Date());
   render();
   subscribeRealtime();
@@ -1616,27 +1644,29 @@ function renderCompletedList(){
   return `<div class="group open"><div class="group-body" style="display:block">${html}</div></div>`;
 }
 
-let activeTab = 'crono';
+let activeTab = 'home'; // 27/12/2026: o app abre no Início, um feed com o resumo de cada tela (menu.js)
 function render(){
   updateHeader();
   applyHeaderBanner();
-  const cronoHtml = renderMonthBox() + renderCronoDetail();
-  // 27/12/2026 (pedido da Lari): a aba Checklists mostra só o que falta. O item marcado sai daqui e
-  // fica em Concluídas, onde desmarcar traz de volta. Lista toda feita some. Nada é apagado.
-  const catAbertas = CATS.filter(c => { const st = sectionStats(c); return st.done < st.total; });
-  const catHtml = (catAbertas.length ? catAbertas.map(c => renderGroup(c, true)).join('') : '<div class="item"><div class="item-main"><div class="item-text" style="color:var(--ink-soft)">Tudo feito por aqui.</div></div></div>') + renderEnxoval();
-  const doneHtml = renderCompletedList();
+  // Só monta a tela aberta: a mesma tarefa pode aparecer no Cronograma e em Checklists, e a edição usa ids únicos.
+  const cronoHtml = activeTab !== 'crono' ? '' : (window.pvAgenda ? window.pvAgenda() : '') + renderMonthBox() + renderCronoDetail();
+  // 27/12/2026 (pedido da Lari): Checklists mostra só o que falta, inclusive as tarefas novas (com e sem data).
+  // O item marcado sai daqui e fica em Concluídas, onde desmarcar traz de volta. Nada é apagado.
+  const catAbertas = [...cronoSections(), ...CATS].filter(c => { const st = sectionStats(c); return st.done < st.total; });
+  const catHtml = activeTab !== 'cat' ? '' : catAbertas.length ? catAbertas.map(c => renderGroup(c, true)).join('') : '<div class="item"><div class="item-main"><div class="item-text" style="color:var(--ink-soft)">Tudo feito por aqui. Adicione uma tarefa nova ali em cima.</div></div></div>';
+  const doneHtml = activeTab !== 'done' ? '' : renderCompletedList() + renderEnxoval(); // o enxoval da mudança virou histórico
   document.getElementById('cronoView').innerHTML = cronoHtml;
   document.getElementById('catView').innerHTML = catHtml;
   document.getElementById('doneView').innerHTML = doneHtml;
+  document.getElementById('homeView').style.display = activeTab === 'home' ? 'block' : 'none';
   document.getElementById('cronoView').style.display = activeTab === 'crono' ? 'block' : 'none';
   document.getElementById('catView').style.display = activeTab === 'cat' ? 'block' : 'none';
   document.getElementById('doneView').style.display = activeTab === 'done' ? 'block' : 'none';
   document.getElementById('tripsView').style.display = activeTab === 'trips' ? 'block' : 'none';
   document.getElementById('finView').style.display = activeTab === 'fin' ? 'block' : 'none';
-  document.querySelector('.filter-row').style.display = (activeTab === 'fin' || activeTab === 'done' || activeTab === 'trips' || activeTab === 'cat') ? 'none' : 'flex';
+  document.querySelector('.filter-row').style.display = (activeTab === 'home' || activeTab === 'fin' || activeTab === 'done' || activeTab === 'trips' || activeTab === 'cat') ? 'none' : 'flex';
   // Na aba Viagens a barra "Nova tarefa" some (ela é das tarefas, não das viagens)
-  document.querySelector('.global-add').style.display = (activeTab === 'trips' || activeTab === 'fin') ? 'none' : '';
+  document.querySelector('.global-add').style.display = (activeTab === 'home' || activeTab === 'done' || activeTab === 'trips' || activeTab === 'fin') ? 'none' : '';
   renderTripsView();
   if(window.pvAtualiza) window.pvAtualiza(); // título da tela, botão Concluídas e menu (menu.js)
 
@@ -1735,7 +1765,7 @@ function submitGlobalAdd(){
   dateEl.value = '';
   priorityEl.value = 'normal';
   document.getElementById('globalAddHint').textContent = 'Sem data escolhida → vai para "Pendências sem data"';
-  activeTab = 'crono';
+  if(activeTab !== 'cat') activeTab = 'crono'; // quem adiciona em Checklists continua em Checklists
   document.getElementById('tabCronoBtn').classList.add('active');
   document.getElementById('tabCatBtn').classList.remove('active');
   document.getElementById('tabDoneBtn').classList.remove('active');
@@ -2036,7 +2066,10 @@ function renderTripsList(){
   // 23/12/2026: lista em ordem de data (Porto → Nazaré → Espanha). Sem data vai para o fim;
   // a Espanha usa a data do guia (02/01/2027) enquanto a ficha não tiver data.
   const tvSortKey = t => t.start || (guiaKind(t) === 'espanha' ? '2027-01-02' : '9999');
-  const list = trips.filter(t => f === 'todas' || t.status === f).slice().sort((a, b) => tvSortKey(a).localeCompare(tvSortKey(b)));
+  // 27/12/2026 (pedido da Lari): a próxima viagem em cima e as feitas embaixo, da mais recente para a mais antiga.
+  const tvHoje = `${monthKeyFromDate(new Date())}-${pad2(new Date().getDate())}`;
+  const tvFeita = t => t.status === 'feita' || (!!t.start && (t.end || t.start) < tvHoje);
+  const list = trips.filter(t => f === 'todas' || t.status === f).slice().sort((a, b) => tvFeita(a) - tvFeita(b) || (tvFeita(a) ? (b.start || '').localeCompare(a.start || '') : tvSortKey(a).localeCompare(tvSortKey(b))));
   const totalSpent = trips.reduce((s,t) => s + tvSpent(t), 0);
   const chips = ['todas', ...TV_STATUS_ORDER].map(k => {
     const label = k === 'todas' ? 'Todas' : TV_STATUS[k].label;
@@ -2057,7 +2090,8 @@ function renderTripsList(){
     html += `<div class="tv-empty">${trips.length ? 'Nenhuma viagem com esse status.' : 'Comece planejando a primeira viagem.'}</div>`;
   }
 
-  list.forEach(t => {
+  list.forEach((t, n) => {
+    if(tvFeita(t) && (n === 0 || !tvFeita(list[n-1]))) html += '<h3 class="pv-h3">Já fizemos</h3>';
     const stops = t.stops || [];
     const codes = ['LIS', ...stops.map(s => tvCode(s.name))].filter((c,i,a) => i===0 || c !== a[i-1]);
     const route = stops.length ? `<div class="tv-route">${codes.map((c,i) => (i?'<span class="dash"></span>':'') + `<span>${escapeHtml(c)}</span>`).join('')}</div>` : '<div style="height:8px"></div>';
@@ -4071,7 +4105,7 @@ document.addEventListener('click', () => {
   }
 });
 </script>
-<script src="financas.js?v=1"></script>
-<script src="menu.js?v=1"></script>
+<script src="financas.js?v=2"></script>
+<script src="menu.js?v=2"></script>
 </body>
 </html>

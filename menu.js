@@ -1,91 +1,117 @@
 // =====================================================================
-// MENU HAMBÚRGUER (27/12/2026) — pedido da Lari, conforme o mockup "Projeto de Vida"
-// - Substitui os blocos de abas do cabeçalho. Os botões antigos continuam no HTML,
-//   escondidos, e o menu apenas "clica" neles: a troca de tela é a mesma de antes.
-// - Cada seção abre um resumo do que é mais para agora, com um botão para entrar.
-// - Finanças não mostra valores aqui, porque o menu abre sem senha.
-// - Concluídas virou um botão pequeno no canto inferior direito.
+// INÍCIO (feed), MENU HAMBÚRGUER e AGENDA (27/12/2026) — pedidos da Lari
+// - Início: primeira tela do app. Um feed com o resumo de cada área; tocar abre a tela.
+// - Menu: um clique só. A primeira versão abria um resumo dentro do menu e ficou com clique
+//   demais; o resumo foi para o Início e o menu agora vai direto para a tela.
+// - Os botões das abas antigas continuam no HTML, escondidos; o menu apenas "clica" neles.
+// - Finanças no Início: só aparece para quem já entrou com senha neste aparelho, e os valores
+//   começam escondidos (o app abre sem senha).
+// - Agenda: no alto do Cronograma, viagens e tarefas com data juntas, em ordem.
 // =====================================================================
 (function(){
   const $ = id => document.getElementById(id);
   const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const SEMANA = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
   const TITULOS = {crono:'Cronograma', cat:'Checklists', done:'Concluídas'};
   const BOTOES = {crono:'tabCronoBtn', cat:'tabCatBtn', done:'tabDoneBtn', trips:'tabTripsBtn', fin:'tabFinBtn'};
   const RANK = {muitoAlta:0, alta:1, compromisso:1, normal:2};
-  let aberta = null; // seção com o resumo aberto
+  const VER = 'dl-inicio-valores';
+  let ver = false; try{ ver = localStorage.getItem(VER) === '1'; }catch(e){}
 
   const hoje = () => { const d = new Date(); return monthKeyFromDate(d) + '-' + pad2(d.getDate()); };
   const dia = iso => `${+iso.slice(8)} de ${MESES[+iso.slice(5, 7) - 1]}`;
+  const curto = iso => `${+iso.slice(8)} ${MESES[+iso.slice(5, 7) - 1].slice(0, 3)}`;
   const dias = iso => Math.round((Date.parse(iso + 'T12:00:00Z') - Date.parse(hoje() + 'T12:00:00Z'))/864e5);
-  const falta = iso => { const n = dias(iso); return n <= 0 ? 'agora' : n === 1 ? 'amanhã' : `em ${n} dias`; };
+  const falta = iso => { const n = dias(iso); return n < 0 ? 'agora' : n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`; };
+  const periodo = v => v.ate > v.de ? (v.de.slice(0, 7) === v.ate.slice(0, 7) ? `${+v.de.slice(8)} a ${dia(v.ate)}` : `${dia(v.de)} a ${dia(v.ate)}`) : dia(v.de);
+  const real = v => 'R$\u00a0' + Math.round(v).toLocaleString('pt-BR');
 
   // A Espanha usa as datas do guia enquanto a ficha não tiver data (mesma regra da lista de viagens)
   function proximasViagens(){
     return trips.map(t => {
       const esp = guiaKind(t) === 'espanha', de = t.start || (esp ? '2027-01-02' : ''), ate = t.end || (esp ? '2027-01-16' : de);
-      return {t, de, ate, nome: esp ? 'Viagem para a Espanha' : t.name};
+      return {t, de, ate, esp, nome: esp ? 'Viagem para a Espanha' : t.name};
     }).filter(v => v.de && v.ate >= hoje() && v.t.status !== 'feita').sort((a, b) => a.de.localeCompare(b.de));
   }
-  function tarefasComData(){
-    const l = [];
-    allSections().forEach(sec => sectionAllItems(sec).forEach(it => {
-      const iso = !state[it._id] && isoDateForItem(it, sec);
-      if(iso && iso >= hoje()) l.push({txt:it.text, iso});
-    }));
-    return l.sort((a, b) => a.iso.localeCompare(b.iso));
+  // Tarefas em aberto: as com data primeiro (da mais próxima), depois por prioridade
+  function pendentes(){
+    return allSections().flatMap(sec => sectionAllItems(sec).filter(it => !state[it._id]).map(it => ({id:it._id, txt:it.text, sec:sec.title, iso:isoDateForItem(it, sec) || '', r:RANK[it.priority] ?? 2})))
+      .sort((a, b) => (a.iso || '9').localeCompare(b.iso || '9') || a.r - b.r);
   }
-  const pendentes = () => CATS.flatMap(sec => sectionAllItems(sec).filter(it => !state[it._id]).map(it => ({txt:it.text, q:sec.title, r:RANK[it.priority] ?? 2}))).sort((a, b) => a.r - b.r);
+  const quando = p => p.iso ? (p.iso < hoje() ? `Atrasada, era para ${dia(p.iso)}` : `${dia(p.iso)}, ${falta(p.iso)}`) : p.sec === 'Pendências sem data' ? 'Sem data' : p.sec;
 
-  function secoes(){
-    const v = proximasViagens(), p = pendentes();
-    const ag = [...v.map(x => ({txt:x.nome, iso:x.de, q:x.ate > x.de ? `${dia(x.de)} a ${dia(x.ate)}` : dia(x.de)})), ...tarefasComData().map(x => ({...x, q:dia(x.iso)}))].sort((a, b) => a.iso.localeCompare(b.iso));
-    const vi = v.length ? v.slice(0, 2).map(x => ({txt:x.nome, q:`${falta(x.de)}, ${dia(x.de)}`})) : [{txt:'Nenhuma viagem com data marcada', q:'Dá para planejar a próxima em Viagens'}];
-    return [
-      ['crono', 'Cronograma', ag.length ? falta(ag[0].iso) : 'sem datas', ag.length ? ag.slice(0, 3) : [{txt:'Nada com data daqui para a frente', q:'Adicione uma tarefa com data'}], 'Abrir o cronograma'],
-      ['cat', 'Checklists', p.length ? `${p.length} para fazer` : 'tudo feito', p.length ? p.slice(0, 3) : [{txt:'Tudo feito por aqui', q:'O histórico está em Concluídas'}], 'Abrir checklists'],
-      ['trips', 'Viagens', v.length ? falta(v[0].de) : '', vi, 'Abrir viagens'],
-      ['fin', 'Finanças', 'com senha', [{txt:'Entradas e saídas', q:'Mês a mês, categorias e parcelas', tela:'es'}, {txt:'Financiamento', q:'Simulação para amortização', tela:'fi'}], 'Abrir finanças'],
-    ];
+  function inicio(){
+    const d = new Date(), v = proximasViagens(), p = pendentes(), datas = p.filter(x => x.iso && x.iso >= hoje()), fin = window.finResumo ? window.finResumo() : null;
+    const card = (tab, nome, info, corpo) => `<section class="hm-c"><button class="hm-t" data-hm="ir" data-v="${tab}"><b>${nome}</b><span>${info} ›</span></button><div class="hm-b">${corpo}</div></section>`;
+    const viagem = v.length ? `<section class="hm-c">${tvCoverSvg(v[0].t.cover, 96)}<button class="hm-t" data-hm="viagem" data-v="${escapeHtml(v[0].t.id)}"><b>${escapeHtml(v[0].nome)}</b><span class="sun">${falta(v[0].de)}</span></button>
+        <div class="hm-b"><p>${cap(periodo(v[0]))}</p>${v[0].esp ? `<div class="hm-ct">${['sev', 'mad', 'bcn'].map(k => `<span><b>${GUIA_CITY[k].name}</b>${GUIA_CITY[k].range}</span>`).join('')}</div>` : ''}</div></section>`
+      : card('trips', 'Viagens', 'Planejar', `<p>${tripsLoaded ? 'Nenhuma viagem marcada. Que tal a próxima?' : 'As viagens aparecem quando a internet voltar.'}</p>`);
+    const tarefas = card('cat', 'Para fazer', p.length ? `${p.length} ${p.length === 1 ? 'tarefa' : 'tarefas'}` : 'Adicionar', p.length ? p.slice(0, 4).map(x => `<div class="hm-r"><button data-hm="feita" data-v="${escapeHtml(x.id)}" aria-label="Marcar como feita: ${escapeHtml(x.txt)}"><i></i></button><span>${escapeHtml(x.txt)}<small>${escapeHtml(quando(x))}</small></span></div>`).join('') : '<p>Tudo em dia. Nada pendente.</p>');
+    const ag = [...v.slice(1).map(x => ({iso:x.de, txt:x.nome, q:periodo(x)})), ...datas.map(x => ({iso:x.iso, txt:x.txt, q:falta(x.iso)}))].sort((a, b) => a.iso.localeCompare(b.iso)).slice(0, 4);
+    const agenda = card('crono', 'Próximas datas', 'Cronograma', ag.length ? ag.map(x => `<div class="hm-e"><b>${curto(x.iso)}</b><span>${escapeHtml(x.txt)}<small>${x.q}</small></span></div>`).join('') : `<p>${v.length ? 'Fora a viagem, nada' : 'Nada'} com data marcada.</p>`);
+    const oc = 'R$\u00a0••••';
+    const financas = card('fin', 'Finanças', fin ? 'Abrir' : 'Entrar', fin
+      ? `<button class="hm-f" data-hm="fin" data-v="es"><span>${cap(fin.mes)}<small>${fin.livre < 0 ? 'Falta' : 'Sobra'}${fin.fechado ? ' no fim do mês' : ' antes dos gastos do dia a dia'}</small></span><strong>${ver ? real(Math.abs(fin.livre)) : oc}</strong></button>
+         <button class="hm-f" data-hm="fin" data-v="es"><span>${cap(fin.prox)}<small>Já comprometido</small></span><strong>${ver ? real(fin.sai) : oc}</strong></button>
+         <button class="hm-f" data-hm="fin" data-v="fi"><span>Financiamento<small>Simulação para amortização</small></span><strong aria-hidden="true">›</strong></button>
+         <button class="hm-l" data-hm="ver" aria-pressed="${ver}">${ver ? 'Esconder valores' : 'Mostrar valores'}</button>`
+      : '<p>Entre com a senha para ver o resumo do mês aqui.</p>');
+    return `<h2 class="hm-d">${SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}</h2>${syncStatus === 'loading' ? '<p>Carregando…</p>' : (syncStatus === 'offline' && !tripsLoaded ? '<p>Sem conexão. O resumo aparece quando a internet voltar.</p>' : viagem + tarefas + agenda + financas)}`;
   }
+  const cap = s => s[0].toUpperCase() + s.slice(1);
 
-  function desenha(){
-    $('pvSecoes').innerHTML = secoes().map(([k, nome, info, itens, bot]) => `<div class="pv-sec">
-      <button class="pv-h" data-pv="abre" data-v="${k}" aria-expanded="${aberta === k}"><b>${nome}</b><span>${info}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></button>
-      ${aberta === k ? `<div class="pv-box">${itens.map(i => i.tela
-        ? `<button class="pv-it" data-pv="tela" data-v="${i.tela}"><b>${escapeHtml(i.txt)}</b><span>${escapeHtml(i.q)}</span></button>`
-        : `<div class="pv-it"><b>${escapeHtml(i.txt)}</b><span>${escapeHtml(i.q)}</span></div>`).join('')}<button class="pv-go" data-pv="ir" data-v="${k}">${bot}</button></div>` : ''}</div>`).join('');
+  // Alto do Cronograma: tudo o que tem data daqui para a frente, por mês
+  window.pvAgenda = function(){
+    const l = [...proximasViagens().map(x => ({iso:x.de < hoje() ? hoje() : x.de, txt:x.nome, q:`Viagem, ${periodo(x)}`, id:x.t.id})), ...pendentes().filter(x => x.iso && x.iso >= hoje()).map(x => ({iso:x.iso, txt:x.txt, q:'Tarefa, ' + falta(x.iso)}))].sort((a, b) => a.iso.localeCompare(b.iso));
+    if(!l.length) return '';
+    let mes = '';
+    return `<div class="pv-ag">${l.map(x => { const m = x.iso.slice(0, 7), h = m !== mes ? `<h3>${cap(MESES[+m.slice(5) - 1])} de ${m.slice(0, 4)}</h3>` : ''; mes = m; const c = `<b>${curto(x.iso)}</b><span>${escapeHtml(x.txt)}<small>${x.q}</small></span>`;
+      return h + (x.id ? `<button class="hm-e" data-viagem="${escapeHtml(x.id)}">${c}</button>` : `<div class="hm-e">${c}</div>`); }).join('')}</div><h3 class="pv-h3">Tarefas por mês</h3>`;
+  };
+
+  function desenhaMenu(){
+    const v = proximasViagens(), n = pendentes().length;
+    $('pvSecoes').innerHTML = [['home', 'Início', ''], ['crono', 'Cronograma', ''], ['cat', 'Checklists', n ? `${n} para fazer` : 'tudo feito'], ['trips', 'Viagens', v.length ? falta(v[0].de) : ''], ['fin', 'Finanças', 'com senha']]
+      .map(([k, nome, info]) => `<button class="pv-h" data-pv="ir" data-v="${k}" ${activeTab === k ? 'aria-current="page"' : ''}><b>${nome}</b><span>${info}</span></button>`).join('');
   }
-  function abre(){
-    aberta = ['crono', 'cat', 'trips', 'fin'].includes(activeTab) ? activeTab : 'cat';
-    desenha(); $('pvMenu').hidden = false; document.body.style.overflow = 'hidden'; $('menuBtn').setAttribute('aria-expanded', 'true'); $('pvFecha').focus();
-  }
+  function abre(){ desenhaMenu(); $('pvMenu').hidden = false; document.body.style.overflow = 'hidden'; $('menuBtn').setAttribute('aria-expanded', 'true'); $('pvFecha').focus(); }
   function fecha(){ $('pvMenu').hidden = true; document.body.style.overflow = ''; $('menuBtn').setAttribute('aria-expanded', 'false'); }
   function ir(tab, tela){
-    fecha(); $(BOTOES[tab]).click();
+    fecha();
+    if(tab === 'trips'){ tripsUI.view = 'list'; tripsUI.id = null; }
+    if(tab === 'home') setActiveTab('home'); else $(BOTOES[tab]).click();
     if(tela && window.finAbrir) window.finAbrir(tela);
     window.scrollTo({top:0}); $('menuBtn').focus({preventScroll:true});
   }
+  function abreViagem(id){ ir('trips'); tripsUI.view = 'detail'; tripsUI.id = id; tripsUI.showAllExp = false; renderTripsView(); window.scrollTo({top:0}); }
 
   // Chamado no fim do render() do index.html
   window.pvAtualiza = function(){
     const t = TITULOS[activeTab]; $('pvTitulo').hidden = !t; $('pvTitulo').textContent = t || '';
     $('pvFeitas').hidden = activeTab === 'done' || activeTab === 'fin';
-    if(!$('pvMenu').hidden) desenha();
+    if(activeTab === 'home'){ $('homeView').innerHTML = inicio(); if(window.finPrepara) window.finPrepara(); }
+    if(!$('pvMenu').hidden) desenhaMenu();
   };
 
   $('pvFoto').style.backgroundImage = `url('data:image/jpeg;base64,${PORTUGAL_BANNER_B64}')`;
-  $('pvRodape').prepend($('syncRow')); // "Sincronizado com a Lari" passa a aparecer no menu
+  $('pvRodape').prepend($('syncRow')); // "Sincronizado com a Lari" aparece no menu
   $('menuBtn').onclick = abre;
   $('pvFeitas').onclick = () => ir('done');
   $('pvMenu').addEventListener('click', e => {
     if(e.target === $('pvMenu')) return fecha();
     const b = e.target.closest('[data-pv]'); if(!b) return;
-    const {pv, v} = b.dataset;
-    if(pv === 'fecha') fecha();
-    else if(pv === 'abre'){ aberta = aberta === v ? null : v; desenha(); const n = $('pvSecoes').querySelector(`.pv-h[data-v="${v}"]`); if(n) n.focus(); }
-    else if(pv === 'ir') ir(v);
-    else if(pv === 'tela') ir('fin', v);
+    if(b.dataset.pv === 'fecha') fecha(); else ir(b.dataset.v);
   });
+  $('homeView').addEventListener('click', e => {
+    const b = e.target.closest('[data-hm]'); if(!b) return;
+    const {hm, v} = b.dataset;
+    if(hm === 'ir') ir(v);
+    else if(hm === 'viagem') abreViagem(v);
+    else if(hm === 'feita') toggle(v);
+    else if(hm === 'fin') ir('fin', v);
+    else if(hm === 'ver'){ ver = !ver; try{ localStorage.setItem(VER, ver ? '1' : '0'); }catch(x){} window.pvAtualiza(); }
+  });
+  $('cronoView').addEventListener('click', e => { const b = e.target.closest('[data-viagem]'); if(b) abreViagem(b.dataset.viagem); });
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('pvMenu').hidden){ fecha(); $('menuBtn').focus(); } });
   window.pvAtualiza();
 })();

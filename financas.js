@@ -361,5 +361,8 @@
 
   // Chamado pelo index.html ao abrir a aba
   let aberta = false;
+  // Para o Início: carrega uma vez em silêncio e devolve só o resumo. Sem login neste aparelho, devolve null.
+  window.finPrepara = async function(){ if(aberta) return; aberta = true; await carregar(); if(window.pvAtualiza) window.pvAtualiza(); };
+  window.finResumo = function(){ if(!sessao || !dados) return null; const m = mesPadrao(), a = resumo(m), q = soma(m, 1); return {mes:nomeMes(m), livre:a.livre, fechado:a.fechado, prox:nomeMes(q), sai:resumo(q).sai}; };
   window.finAbrir = function(tela){ ui.tela = tela || 'hub'; ui.aviso = ''; ui.form = null; if(!aberta){ aberta = true; carregar(); } else if(ui.ocupado || (sessao && dados)) desenha(); else carregar(); };
 })();
