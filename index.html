@@ -793,6 +793,8 @@
       <button class="tabbtn" id="tabCatBtn">Checklists<small>Listas por tema</small></button>
       <button class="tabbtn" id="tabDoneBtn">Concluídas<small>O que já foi feito</small></button>
       <button class="tabbtn" id="tabTripsBtn">Viagens<small>Roteiros e gastos</small></button>
+      <!-- 27/12/2026: Finanças pede login; a tela e as regras ficam em financas.js -->
+      <button class="tabbtn" id="tabFinBtn" style="grid-column:1/-1">Finanças<small>Entradas, saídas e financiamento</small></button>
     </div>
   </div>
   </div>
@@ -822,6 +824,7 @@
   <div id="catView" style="display:none"></div>
   <div id="doneView" style="display:none"></div>
   <div id="tripsView" style="display:none"></div>
+  <div id="finView" style="display:none"></div>
 </main>
 
 <footer>
@@ -1582,9 +1585,10 @@ function render(){
   document.getElementById('catView').style.display = activeTab === 'cat' ? 'block' : 'none';
   document.getElementById('doneView').style.display = activeTab === 'done' ? 'block' : 'none';
   document.getElementById('tripsView').style.display = activeTab === 'trips' ? 'block' : 'none';
-  document.querySelector('.filter-row').style.display = (activeTab === 'done' || activeTab === 'trips' || activeTab === 'cat') ? 'none' : 'flex';
+  document.getElementById('finView').style.display = activeTab === 'fin' ? 'block' : 'none';
+  document.querySelector('.filter-row').style.display = (activeTab === 'fin' || activeTab === 'done' || activeTab === 'trips' || activeTab === 'cat') ? 'none' : 'flex';
   // Na aba Viagens a barra "Nova tarefa" some (ela é das tarefas, não das viagens)
-  document.querySelector('.global-add').style.display = activeTab === 'trips' ? 'none' : '';
+  document.querySelector('.global-add').style.display = (activeTab === 'trips' || activeTab === 'fin') ? 'none' : '';
   renderTripsView();
 
   const {total, done} = overallStats();
@@ -1687,6 +1691,7 @@ function submitGlobalAdd(){
   document.getElementById('tabCatBtn').classList.remove('active');
   document.getElementById('tabDoneBtn').classList.remove('active');
   document.getElementById('tabTripsBtn').classList.remove('active');
+  document.getElementById('tabFinBtn').classList.remove('active');
   selectedSection = secId;
   render();
   window.scrollTo({top:0, behavior:'smooth'});
@@ -1713,12 +1718,14 @@ function setActiveTab(tab){
   document.getElementById('tabCatBtn').classList.toggle('active', tab==='cat');
   document.getElementById('tabDoneBtn').classList.toggle('active', tab==='done');
   document.getElementById('tabTripsBtn').classList.toggle('active', tab==='trips');
+  document.getElementById('tabFinBtn').classList.toggle('active', tab==='fin');
   render();
 }
 document.getElementById('tabCronoBtn').onclick = () => setActiveTab('crono');
 document.getElementById('tabCatBtn').onclick = () => setActiveTab('cat');
 document.getElementById('tabDoneBtn').onclick = () => setActiveTab('done');
 document.getElementById('tabTripsBtn').onclick = () => setActiveTab('trips');
+document.getElementById('tabFinBtn').onclick = () => { setActiveTab('fin'); if(window.finAbrir) window.finAbrir(); };
 document.getElementById('hideDone').onchange = (e) => {
   hideDone = e.target.checked;
   render();
@@ -4015,5 +4022,6 @@ document.addEventListener('click', () => {
   }
 });
 </script>
+<script src="financas.js?v=1"></script>
 </body>
 </html>
