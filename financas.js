@@ -220,7 +220,7 @@
     else el.innerHTML = ({hub:telaHub, es:telaES, form:telaForm, fi:telaFi, num:telaNum}[ui.tela] || telaHub)();
     try{ localStorage.setItem(CTRL_KEY, JSON.stringify(ctrl)); }catch(e){}
   }
-  const topoDaTela = () => { const e = $('finView'); if(e) window.scrollTo({top:e.getBoundingClientRect().top + window.scrollY - 12}); };
+  const topoDaTela = () => { const e = $('finView'); if(e) window.scrollTo({top:e.getBoundingClientRect().top + window.scrollY - 84}); };
   const solta = () => { ctrl.fixo = ctrl.ref = null; };
   const limite = (v, a, b) => Math.min(b, Math.max(a, v));
   const mudaBarra = v => { solta(); if(ctrl.modo === 'P') ctrl.meses = limite(v, 12, 120); else ctrl.valor = limite(v, 0, 10000); };
@@ -361,5 +361,5 @@
 
   // Chamado pelo index.html ao abrir a aba
   let aberta = false;
-  window.finAbrir = function(){ if(!aberta){ aberta = true; carregar(); } else if(sessao && dados){ ui.tela = 'hub'; ui.aviso = ''; desenha(); } else carregar(); };
+  window.finAbrir = function(tela){ ui.tela = tela || 'hub'; ui.aviso = ''; ui.form = null; if(!aberta){ aberta = true; carregar(); } else if(ui.ocupado || (sessao && dados)) desenha(); else carregar(); };
 })();
