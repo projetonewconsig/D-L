@@ -2660,6 +2660,47 @@ function initTripsHandlers(){
 // - Fotos são reduzidas (até 1600 px, JPEG) antes de salvar. Limite de 5 MB por arquivo.
 // =====================================================================
 const ANEXO_MAX = 5 * 1024 * 1024;
+// ---------------------------------------------------------------------
+// 29/12/2026: anexos e senhas protegidos por login (pedido do Danilo).
+// Antes, cada anexo ficava em app_data, que o app lê com a chave pública do código:
+// quem soubesse procurar conseguia baixar recibos, apólices e senhas.
+// Agora ficam na tabela app_privado, que só abre para quem entrou com o login de
+// Finanças (mesma sessão, guardada em 'dl-financas-auth'). Não mexemos em financas.js:
+// criamos um cliente próprio que lê a mesma sessão.
+// Transição: enquanto app_privado não existir, continua lendo/gravando em app_data.
+// ---------------------------------------------------------------------
+const PRIV_TABLE = 'app_privado';
+let privOK = false; // vira true quando a tabela app_privado respondeu
+function privClient(){
+  if(!window.__privCli && window.supabase && window.supabase.createClient)
+    window.__privCli = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {auth:{storageKey:'dl-financas-auth', persistSession:true, autoRefreshToken:false}});
+  return window.__privCli || null;
+}
+async function privCli(){
+  try{ const c = privClient(); if(!c) return null; const r = await c.auth.getSession(); return r && r.data && r.data.session ? c : null; }
+  catch(e){ return null; }
+}
+const privMissing = err => err && /PGRST205|42P01|does not exist|schema cache/i.test((err.code || '') + ' ' + (err.message || ''));
+async function privGet(key){
+  const c = await privCli();
+  if(c){
+    const { data, error } = await c.from(PRIV_TABLE).select('value').eq('key', key);
+    if(!error){ privOK = true; if(data && data[0]) return data[0].value; }
+    else if(!privMissing(error)) throw error;
+  }
+  const { data, error } = await sb.from('app_data').select('value').eq('key', key);
+  if(error) throw error;
+  return data && data[0] ? data[0].value : null;
+}
+async function privSet(key, value){
+  const c = await privCli();
+  if(!c) throw new Error('login');
+  const row = {key, value, updated_at:new Date().toISOString()};
+  const { error } = await c.from(PRIV_TABLE).upsert(row);
+  if(!error){ privOK = true; return; }
+  if(!privMissing(error)) throw error;
+  const r = await sb.from('app_data').upsert(row); if(r.error) throw r.error;
+}
 function anexoFmtSize(n){ return n > 1048576 ? (n/1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n/1024)) + ' KB'; }
 function anexoIcon(type){ return /pdf/.test(type) ? 'ti-file-type-pdf' : /^image/.test(type) ? 'ti-photo' : 'ti-file'; }
 function anexoReadFile(file){
@@ -2691,6 +2732,7 @@ function anexoPick(kind){
       const f = inp.files && inp.files[0];
       inp.remove();
       if(!f){ resolve(null); return; }
+      if(!(await privCli())){ alert('Para anexar, entrem com o login de vocês (o mesmo de Finanças). Está em Espanha → Documentos.'); resolve(null); return; }
       try{
         let data = await anexoReadFile(f), type = f.type || 'application/octet-stream', name = f.name || 'arquivo';
         if(/^image\//.test(type) && !/gif|svg/.test(type)){
@@ -2702,8 +2744,7 @@ function anexoPick(kind){
         const size = Math.round((data.length - data.indexOf(',') - 1) * 3 / 4);
         if(size > ANEXO_MAX){ alert('Arquivo maior que 5 MB. Tente um PDF menor ou uma foto.'); resolve(null); return; }
         const id = tvId();
-        const { error } = await sb.from('app_data').upsert({key:'anexo_' + id, value:{name, type, size, data}, updated_at:new Date().toISOString()});
-        if(error) throw error;
+        await privSet('anexo_' + id, {name, type, size, data});
         (window.__anexoCache = window.__anexoCache || {})[id] = data; // evita baixar de novo para ler o PDF
         resolve({id, name, type, size, at:new Date().toISOString()});
       }catch(e){
@@ -2719,9 +2760,8 @@ async function anexoOpen(id){
   // Abre a aba antes de baixar (o iPhone bloqueia abrir depois de uma espera).
   const w = window.open('', '_blank');
   try{
-    const { data, error } = await sb.from('app_data').select('value').eq('key', 'anexo_' + id);
-    if(error) throw error;
-    const v = data && data[0] && data[0].value;
+    if(!(await privCli())) throw new Error('login');
+    const v = await privGet('anexo_' + id);
     if(!v || !v.data) throw new Error('vazio');
     const blob = await (await fetch(v.data)).blob();
     const url = URL.createObjectURL(blob);
@@ -2730,7 +2770,7 @@ async function anexoOpen(id){
   }catch(e){
     if(w) w.close();
     console.error('Falha ao abrir anexo', e);
-    alert('Não consegui abrir o anexo. Confira a internet e tente de novo.');
+    alert(e && e.message === 'login' ? 'Os anexos são protegidos: entrem com o login de vocês em Espanha → Documentos.' : 'Não consegui abrir o anexo. Confira a internet e tente de novo.');
   }
 }
 // Lista de anexos + botões. prefix muda o data-act conforme a tela (gasto ou guia).
@@ -2997,6 +3037,7 @@ function guiaIsTrip(t){ return !!guiaKind(t); }
 function guiaCanEdit(){ return tripsLoaded && guiaLoaded; }
 function guiaFix(v){
   const g = (v && typeof v === 'object') ? v : {};
+  if(g.stayInfo) guiaStayInfoOld = g.stayInfo; // 29/12/2026: senhas antigas, só até irem para app_privado
   return {done:g.done||{}, extra:g.extra||{}, diary:g.diary||{}, reviews:g.reviews||{}, tras:g.tras||{}, trasEdit:g.trasEdit||{}, files:g.files||{}, iexp:g.iexp||{}, docInfo:g.docInfo||{}, hiddenStays:g.hiddenStays||[], nazDone:!!g.nazDone};
 }
 
@@ -3579,6 +3620,7 @@ function guiaAction(act, el, t){
   if(act === 'g-hcity'){ guiaUI.hcity = el.dataset.v; renderTripsView(); return true; }
   if(act === 'g-axopen'){ anexoOpen(el.dataset.id); return true; }
   if(act === 'g-dlall'){ guiaDownloadAll(); return true; }
+  if(act === 'g-dlogin'){ guiaDocLogin(); return true; }
   // 29/12/2026: anexar/remover e anotar senha direto na aba Documentos
   if(act === 'g-dadd' && guiaCanEdit()){
     (async () => {
@@ -3595,11 +3637,14 @@ function guiaAction(act, el, t){
     guiaPersist(); renderTripsView(); return true;
   }
   if(act === 'g-sinfo' && guiaCanEdit()){
-    guia.stayInfo = guia.stayInfo || {};
-    const v = prompt('Senha e informações de check-in (código da porta, cofre, etc.)', guia.stayInfo[el.dataset.id] || '');
+    // 29/12/2026: grava na tabela protegida (app_privado), não no guia que abre sem login.
+    const info = Object.assign({}, guiaStayInfo());
+    const v = prompt('Senha e informações de check-in (código da porta, cofre, etc.)', info[el.dataset.id] || '');
     if(v === null) return true;
-    if(v.trim()) guia.stayInfo[el.dataset.id] = v.trim(); else delete guia.stayInfo[el.dataset.id];
-    guiaPersist(); renderTripsView(); return true;
+    if(v.trim()) info[el.dataset.id] = v.trim(); else delete info[el.dataset.id];
+    guiaPriv = {stayInfo: info};
+    privSet('priv_stayinfo', guiaPriv).catch(e => { console.error('senhas', e); alert('Não consegui salvar. Confiram o login e a internet.'); });
+    renderTripsView(); return true;
   }
   if(act === 'g-legedit'){ guiaOpen(GUIA_LEG_KEY[+el.dataset.leg]); if(guiaUI.panel){ guiaUI.panel.edit = true; guiaRenderPanel(); } return true; }
   if(act === 'g-docread'){
@@ -3696,9 +3741,7 @@ function guiaCityStayId(city){
 window.__anexoCache = window.__anexoCache || {};
 async function anexoGetData(id){
   if(window.__anexoCache[id]) return window.__anexoCache[id];
-  const { data, error } = await sb.from('app_data').select('value').eq('key', 'anexo_' + id);
-  if(error) throw error;
-  const v = data && data[0] && data[0].value;
+  const v = await privGet('anexo_' + id); // 29/12/2026: protegido por login
   if(!v || !v.data) throw new Error('vazio');
   window.__anexoCache[id] = v.data;
   return v.data;
@@ -3819,9 +3862,9 @@ function guiaDocAttach(key, label){
     + (!files.length && !ed ? '<div class="tv-small">Nenhum anexo ainda.</div>' : '');
 }
 // 29/12/2026: senha/acesso de cada hospedagem, mostrada direto no cartão (pedido do Danilo: nada de "toque em Editar").
-// O texto fica no banco do app (guia.stayInfo), nunca no código, que é público. Ao lado, link direto para baixar o PDF de check-in.
+// O texto fica na tabela protegida app_privado (chave priv_stayinfo), nunca no código, que é público. Ao lado, link direto para baixar o PDF de check-in.
 function guiaStayAccess(s){
-  const txt = (guia.stayInfo || {})[s.id];
+  const txt = guiaStayInfo()[s.id];
   const pdf = (guia.files['stay-' + s.id] || []).find(f => /check.?in/i.test(f.name || ''));
   const links = [pdf ? `<button class="g-ilink" data-act="g-axopen" data-id="${pdf.id}">PDF de check-in ↓</button>` : '',
                  guiaCanEdit() ? `<button class="g-ilink" data-act="g-sinfo" data-id="${s.id}">editar</button>` : ''].filter(Boolean).join(' · ');
@@ -3868,7 +3911,39 @@ async function guiaDownloadAll(){
   }catch(e){ console.error('Baixar tudo', e); say('Não consegui juntar os arquivos. Confira a internet e tente de novo.'); }
 }
 function guiaDocInfo(files){ return (files || []).map(f => guia.docInfo && guia.docInfo[f.id]).find(Boolean) || {}; }
+// 29/12/2026: senhas de check-in ficam fora do guia_espanha (que abre sem login).
+let guiaPriv = null;          // {stayInfo:{...}} vindo de app_privado
+let guiaStayInfoOld = {};     // o que ainda estiver no guia antigo (só até a migração)
+function guiaStayInfo(){ return (guiaPriv && guiaPriv.stayInfo) || guiaStayInfoOld || {}; }
+async function guiaDocAuthCheck(){
+  const c = await privCli();
+  guiaUI.docAuth = !!c;
+  if(c){ try{ const v = await privGet('priv_stayinfo'); if(v && v.stayInfo) guiaPriv = v; }catch(e){ console.error('senhas', e); } }
+  renderTripsView();
+}
+function guiaDocLock(){
+  if(guiaUI.docAuth === undefined){ guiaUI.docAuth = null; guiaDocAuthCheck(); }
+  if(guiaUI.docAuth === null) return `<div class="tv-sec"><div class="tv-small">Verificando o login…</div></div>`;
+  return `<div class="tv-sec"><div class="g-dt"><i class="ti ti-lock" aria-hidden="true"></i> Documentos protegidos</div>
+    <div class="tv-small" style="margin:4px 0 10px">Senhas, PDFs e apólices só aparecem para Dan e Lari. É o mesmo login de Finanças.</div>
+    <input class="tv-in" id="docEmail" type="email" autocomplete="username" placeholder="E-mail" style="margin-bottom:8px">
+    <input class="tv-in" id="docPass" type="password" autocomplete="current-password" placeholder="Senha" style="margin-bottom:10px">
+    <button class="tv-save" data-act="g-dlogin" style="width:100%">Entrar</button>
+    <div class="tv-small" id="docLoginMsg" style="margin-top:6px"></div></div>`;
+}
+async function guiaDocLogin(){
+  const email = (document.getElementById('docEmail') || {}).value || '', pass = (document.getElementById('docPass') || {}).value || '';
+  const msg = document.getElementById('docLoginMsg');
+  if(!email || !pass){ if(msg) msg.textContent = 'Preencham e-mail e senha.'; return; }
+  if(msg) msg.textContent = 'Entrando…';
+  try{
+    const r = await privClient().auth.signInWithPassword({email: email.trim(), password: pass});
+    if(r.error) throw r.error;
+    guiaUI.docAuth = undefined; renderTripsView();
+  }catch(e){ if(msg) msg.textContent = 'E-mail ou senha não conferem.'; }
+}
 function guiaDocs(){
+  if(!guiaUI.docAuth) return guiaDocLock();
   // 29/12/2026: "Baixar tudo" junta todos os anexos da viagem num .zip (pedido do Danilo).
   const nAll = guiaAllFiles().length;
   // 29/12/2026: pedido do Danilo — link discreto no canto direito, não um botão grande.
