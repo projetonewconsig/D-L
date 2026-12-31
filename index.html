@@ -2883,12 +2883,14 @@ const GUIA_DAYS = {
    ],
    food:[{k:'m08-sanmiguel', when:'Jantar', ref:'Mercado de San Miguel'},{k:'m08-sangines', when:'Sobremesa', ref:'Chocolatería San Ginés'}],
    sleep:{ref:'letras', txt:'Noite 4 de 5 · check-out 10/01'}},
-  {iso:'2027-01-09', wd:'sáb', tag:'Dia 5', title:'Bernabéu, Reina Sofía e Debod', sub:'Dia extra em Madrid: estádio de manhã, museu à tarde e pôr do sol no Templo de Debod.',
+  // 31/12/2026: compraram ingressos para Real Madrid x Levante (sáb 09/01, 21:00). O tour do Bernabéu virou opcional,
+  // o Templo de Debod foi para o fim da tarde (pôr do sol) e a Gran Vía saiu do dia (dá para passar a caminho do jogo).
+  {iso:'2027-01-09', wd:'sáb', tag:'Dia 5', title:'Reina Sofía, Debod e Real Madrid', sub:'Museu à tarde, pôr do sol no Templo de Debod e, à noite, jogo do Real Madrid no Bernabéu.',
    items:[
-     {k:'m09-bernabeu', slot:'manha', kind:'tour', ref:'Tour do Bernabéu'},
+     {k:'m09-bernabeu', slot:'manha', kind:'tour', ref:'Tour do Bernabéu', opt:true},
      {k:'m09-reina', slot:'tarde', kind:'tour', ref:'Museo Reina Sofía'},
-     {k:'m09-debod', slot:'noite', kind:'tour', name:'Templo de Debod (pôr do sol)', pp:0, note:'Gratuito. Templo egípcio num parque com vista do Palácio Real; muito procurado no fim da tarde.'},
-     {k:'m09-granvia', slot:'noite', kind:'tour', name:'Passeio pela Gran Vía', pp:0, note:'Gratuito. Avenida dos teatros e das lojas, bonita iluminada à noite.'},
+     {k:'m09-debod', slot:'tarde', kind:'tour', name:'Templo de Debod (pôr do sol ~17:50)', pp:0, note:'Gratuito. Templo egípcio num parque com vista do Palácio Real; muito procurado no fim da tarde.'},
+     {k:'m09-jogo', slot:'noite', kind:'tour', name:'⚽ Real Madrid x Levante · 21:00', pp:113.55, /* já comprado: R$ 1.396,67 ÷ 6,15 ÷ 2 */ note:'Estádio Santiago Bernabéu · Categoría 3. Os ingressos chegam no dia do jogo, por transferência digital no app de ingressos. Comprados por R$ 1.396,67 (os dois). Cheguem com antecedência: a entrada no estádio tem fila.'},
    ],
    food:[], sleep:{ref:'letras', txt:'Noite 5 de 5 · check-out amanhã até 11:00'}},
   {iso:'2027-01-10', wd:'dom', tag:'Partida', title:'Madrid → Barcelona', sub:'Check-out até 11:00 e trem para Barcelona ({d2}).',
